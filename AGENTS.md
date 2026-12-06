@@ -2,4 +2,6 @@ This is an isolated workspace to work on the Four Concerns mental model. It is a
 
 We will use this workspace to try out different tools, solutions, agent skills, both ones we develop ourselves and ones developed by others, isolated from the skills, tools, etc that are in use by our top level workspace.
 
-`docs/` - This is where we will keep our public documentation as we explore this topic `tools/` - This is where we will keep things that we create ourselves, each as their own repo `comparisons/` - This is where we will keep things like defining a PRD for a theoretical app, then implelenting that app in a few different ways with a few different tools to see how well those methodologies work
+- `docs/` - Public documentation for the Four Concerns model and living writeups under `docs/approaches/`
+- `solutions/` - Things we create ourselves, each as its own standalone repository
+- `benchmarks/` - Standardized application specs (starting with `mylibrary-spec/`) used to implement the same app across different tools and methodologies to see how well they work

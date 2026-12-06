@@ -1,10 +1,10 @@
-# Nested tool repositories (each has its own git repo)
-/tools/*
-!/tools/README.md
+# Nested solution repositories (each has its own git repo)
+/solutions/*
+!/solutions/README.md
 
-# Isolated comparison implementation repositories (each has its own git repo)
-/comparisons/*/implementations/*
-!/comparisons/*/implementations/README.md
+# Isolated benchmark implementation repositories (each has its own git repo)
+/benchmarks/*/implementations/*
+!/benchmarks/*/implementations/README.md
 
 # Local environment and secrets
 .env
