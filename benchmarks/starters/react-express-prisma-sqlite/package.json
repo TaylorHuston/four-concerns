@@ -1,5 +1,5 @@
 {
-  "name": "starter-react-express-prisma-sqlite",
+  "name": "web-app",
   "version": "0.1.0",
   "private": true,
   "type": "module",

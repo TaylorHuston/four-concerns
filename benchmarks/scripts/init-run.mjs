@@ -169,23 +169,42 @@ function main() {
 
   fs.copyFileSync(prdSource, path.join(destDir, "PRD.md"));
 
+  // Replace generic package name with the app slug (keeps run repo looking like a real app)
+  const appSlug = opts.app.replace(/-spec$/, "");
+  for (const manifest of ["package.json", "package-lock.json"]) {
+    const manifestPath = path.join(destDir, manifest);
+    if (fs.existsSync(manifestPath)) {
+      const content = fs.readFileSync(manifestPath, "utf8");
+      fs.writeFileSync(
+        manifestPath,
+        content.replaceAll('"name": "web-app"', `"name": "${appSlug}"`),
+        "utf8",
+      );
+    }
+  }
+
+  // Record run metadata OUTSIDE the run repo so the coding agent is never primed
+  const runLogDir = path.join(appDir, "implementations", ".run-logs");
+  fs.mkdirSync(runLogDir, { recursive: true });
   const today = new Date().toISOString().slice(0, 10);
   const runDoc = `# Benchmark Run — ${opts.run}
 
 - **App:** ${opts.app}
+- **Destination:** \`${destDir}\`
 - **Baseline:** \`${baselineLabel}\`
 - **Methodology:** ${opts.methodology}
 - **Model:** ${opts.model}
 - **Harness:** ${opts.harness}
 - **Date:** ${today}
 `;
-  fs.writeFileSync(path.join(destDir, "RUN.md"), runDoc, "utf8");
+  const runLogPath = path.join(runLogDir, `${opts.run}.md`);
+  fs.writeFileSync(runLogPath, runDoc, "utf8");
 
   execFileSync("git", ["init", "-b", "main"], { cwd: destDir, stdio: "inherit" });
   execFileSync("git", ["add", "-A"], { cwd: destDir, stdio: "inherit" });
   execFileSync(
     "git",
-    ["commit", "-m", `Initial baseline from ${baselineLabel}`],
+    ["commit", "-m", "Initial project setup"],
     { cwd: destDir, stdio: "inherit" },
   );
 
@@ -198,9 +217,10 @@ function main() {
     execFileSync(npm, ["run", "db:reset"], { cwd: destDir, stdio: "inherit" });
   }
 
-  const repoName = `${opts.app.replace(/-spec$/, "")}-${opts.run}`;
+  const repoName = `${appSlug}-${opts.run}`;
   console.log(`
 Run repository ready: ${destDir}
+Run metadata recorded outside repo: ${runLogPath}
 Baseline: ${baselineLabel}
 
 Next steps:

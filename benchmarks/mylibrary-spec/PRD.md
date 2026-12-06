@@ -1,9 +1,4 @@
-# MyLibrary — Starter Product Requirements Document (PRD)
-
-**Status:** Draft (Tier 1 Benchmark Target)  
-**Scope:** Shared starter PRD for incremental User Story delivery. Detailed feature behavior, acceptance criteria, and post-v1 evolution changes are supplied separately through sequenced User Stories.
-
----
+# MyLibrary — Product Requirements Document (PRD)
 
 ## 1. Overview & Purpose
 
@@ -103,7 +98,7 @@ To keep automated verification deterministic and offline-safe while supporting r
 - **`404 Not Found`:** Book metadata unavailable (trigger manual-entry fallback).
 - **`5xx` / timeout / network error:** Upstream unavailable (trigger manual-entry fallback with non-blocking notice).
 
-*(In manual development, a thin adapter or proxy can bridge this contract to Open Library or another public provider; in automated evaluation, `ISBN_API_BASE_URL` points to a local mock server.)*
+*(In local development and automated tests, `ISBN_API_BASE_URL` can point to a local mock server or a thin proxy to Open Library or another public provider.)*
 
 ### 6.2 UI & Accessibility Baseline
 - **Semantic & Accessible Controls:** Pages use semantic HTML landmarks (`nav`, `main`, headings) and clear accessible labels/roles for inputs, buttons, dialogs, and status text.
@@ -114,7 +109,7 @@ To keep automated verification deterministic and offline-safe while supporting r
 ### 6.3 Local Bootstrap & Testability Hooks
 - **Zero-Ceremony Local Run:** Documented commands to install dependencies, run migrations, seed data, typecheck/lint, run tests, and boot the app locally with zero paid API keys.
 - **Deterministic Reset & Seed:** A single documented command (or test-mode hook) that resets the local database to a known seeded state containing:
-  - Seeded local accounts (for deterministic automated evaluation):
+  - Seeded local accounts (for local development and automated tests):
     - `reader1@mylibrary.local` / `password123` (role: `reader`)
     - `reader2@mylibrary.local` / `password123` (role: `reader`)
     - `librarian@mylibrary.local` / `password123` (role: `librarian`)
@@ -127,7 +122,7 @@ To keep automated verification deterministic and offline-safe while supporting r
 
 ## 7. Explicit Non-Goals (Out of Scope)
 
-The following are intentionally excluded from MyLibrary's Tier 1 scope:
+The following are intentionally excluded from MyLibrary's initial scope:
 - Public user signup, email verification, password reset flows, or third-party OAuth
 - Following other users, friend activity feeds, or real-time messaging
 - E-book file hosting, cover image file uploads, or async Goodreads CSV bulk import
@@ -138,7 +133,7 @@ The following are intentionally excluded from MyLibrary's Tier 1 scope:
 
 ## 8. Intentionally Unconstrained (Left to Each Implementation)
 
-Unless a specific evaluation run fixes the target stack externally, this PRD does **not** prescribe:
+This PRD intentionally does **not** prescribe:
 - Programming language, web framework, or UI library
 - Database engine, schema layout, or ORM/query builder
 - Client-server transport (REST JSON endpoints, RPC, framework server functions, etc.)

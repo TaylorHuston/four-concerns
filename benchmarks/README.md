@@ -58,11 +58,7 @@ To keep trials fair and reproducible:
 2. **Launch agents inside the run directory:** Open or root coding agent sessions directly inside `implementations/<run-name>/` so the agent cannot browse sibling runs, unpublished future stories, or parent workspace notes.
 3. **Feed stories one at a time:** Start with `PRD.md` (and the chosen baseline), then provide one User Story at a time in sequence. Keep the shared acceptance suite external to the implementation repo.
 4. **No cross-peeking:** Do not symlink or reference sibling `implementations/*` folders from inside a run.
-5. **Record minimal run metadata:** Note the run parameters in the initial commit message or a short `RUN.md` inside the run repo:
-   - **Baseline:** `empty`, `starter/<name>@<sha>`, or `v1-brownfield@<sha>`
-   - **Methodology / tools:** e.g., plain agent, OpenSpec, SourceSpec + Cucumber, Serena MCP
-   - **Model & harness:** exact model, reasoning level, and agent client
-   - **Date**
+5. **Record run metadata outside the run repo:** Keep benchmark metadata (baseline SHA, methodology, model/harness, date) outside the implementation repo—`init-run.mjs` writes it to `benchmarks/<app>-spec/implementations/.run-logs/<run>.md`—and keep the implementation repo itself free of "benchmark", "starter", or "template" wording so coding agents are not primed.
 
 ---
 

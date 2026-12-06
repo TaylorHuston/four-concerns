@@ -3,7 +3,7 @@ import { prisma } from "../server/db.js";
 async function main() {
   // Verify database connectivity; add domain seed records as stories are implemented.
   await prisma.$queryRaw`SELECT 1`;
-  console.log("Seed complete (baseline starter — no domain records yet).");
+  console.log("Seed complete.");
 }
 
 main()

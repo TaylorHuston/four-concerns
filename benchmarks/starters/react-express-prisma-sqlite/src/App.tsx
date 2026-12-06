@@ -3,12 +3,12 @@ export function App() {
     <div className="app-shell">
       <header className="app-header">
         <nav aria-label="Primary">
-          <span className="app-brand">App Starter</span>
+          <span className="app-brand">App</span>
         </nav>
       </header>
       <main className="app-main">
         <h1>Ready</h1>
-        <p>Baseline React + Express + Prisma + SQLite starter shell.</p>
+        <p>Application shell ready.</p>
       </main>
     </div>
   );
