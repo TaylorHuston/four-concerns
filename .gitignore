@@ -1,0 +1,20 @@
+# Nested tool repositories (each has its own git repo)
+/tools/*
+!/tools/README.md
+
+# Isolated comparison implementation repositories (each has its own git repo)
+/comparisons/*/implementations/*
+!/comparisons/*/implementations/README.md
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.mcp.json
+
+# Dependencies, caches, and OS files
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,10 @@
+# Each implementation under implementations/ is its own isolated Git repo
+implementations/*
+!implementations/README.md
+
+# OS / local noise
+.DS_Store
+node_modules/
+.env
+.env.*
+!.env.example
