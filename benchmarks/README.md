@@ -86,8 +86,8 @@ Locked defaults for the initial wave of [MyLibrary](mylibrary-spec/) comparisons
 - **Recorded signals (per story / end of run):**
   1. **First-pass acceptance & regressions:** Passed the external black-box acceptance suite on try 1, fix iterations needed, and any regressions on earlier stories.
   2. **Human interventions:** Count of manual nudges or course corrections required.
-  3. **Effort / tokens / turns:** Especially comparing build-up (`01`–`05`) against post-v1 evolution (`06`–`09`).
-  4. **Post-Story-09 drift:** Whether the repository's specs, docs, or maps still match actual application behavior after all nine stories.
+  3. **Effort / tokens / turns & diff split:** Extracted automatically from Pi session `.jsonl` logs + run Git commits via [`benchmarks/scripts/collect-metrics.mjs`](scripts/collect-metrics.mjs) (`node benchmarks/scripts/collect-metrics.mjs --app <spec-name>`), separating app/test code changes from workflow/spec overhead.
+  4. **Post-run drift:** Whether the repository's specs, docs, or maps still match actual application behavior at the end of the story sequence.
 
 ---
 
