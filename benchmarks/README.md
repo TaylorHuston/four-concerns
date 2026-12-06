@@ -76,4 +76,4 @@ Locked defaults for the initial wave of [MyLibrary](mylibrary-spec/) comparisons
 
 | Target | Tier | Current Status |
 | --- | --- | --- |
-| **[MyLibrary](mylibrary-spec/)** | Tier 1 | Starter [PRD.md](mylibrary-spec/PRD.md) and sequenced [`user-stories/`](mylibrary-spec/user-stories/) (`01`–`09`) drafted; mock ISBN fixture and Playwright `acceptance/` suite planned. |
+| **[MyLibrary](mylibrary-spec/)** | Tier 1 | Starter [PRD.md](mylibrary-spec/PRD.md), sequenced [`user-stories/`](mylibrary-spec/user-stories/) (`01`–`09`), and [mock ISBN server](mylibrary-spec/acceptance/mock-isbn-server.mjs) ready; Playwright `acceptance/` suite planned. |

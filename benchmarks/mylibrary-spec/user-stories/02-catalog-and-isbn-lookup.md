@@ -8,7 +8,7 @@ Build the shared canonical book catalog with paginated browsing, search, sorting
 
 ## Required Behavior
 - **Seeded catalog & browsing (`/catalog`):**
-  - The deterministic seed includes an initial set of canonical books (enough to exercise pagination, e.g., at least 12–15 books).
+  - The deterministic seed includes at least 12 canonical books (enough to exercise pagination), including the pinned books from `PRD.md`: `9780140449136` (*The Odyssey*, Homer, `541` pages, `1996`) and `9780441172719` (*Dune*, Frank Herbert, `688` pages, `1965`).
   - Signed-in users can browse paginated books, search by title, author, or ISBN, and sort (at minimum by title and publication year).
   - Search query, sort option, and current page sync with URL query parameters so reloading or sharing a `/catalog?...` URL restores the exact same view.
   - Empty search results render a clear empty state rather than a blank screen.

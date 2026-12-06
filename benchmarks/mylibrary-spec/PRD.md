@@ -113,10 +113,14 @@ To keep automated verification deterministic and offline-safe while supporting r
 
 ### 6.3 Local Bootstrap & Testability Hooks
 - **Zero-Ceremony Local Run:** Documented commands to install dependencies, run migrations, seed data, typecheck/lint, run tests, and boot the app locally with zero paid API keys.
-- **Deterministic Reset & Seed:** A single documented command (or test-mode hook) that resets the local database to a known seeded state containing at least:
-  - Seeded `reader` accounts (at least two distinct readers so row-level ownership can be verified)
-  - A seeded `librarian` account
-  - A small initial set of catalog books
+- **Deterministic Reset & Seed:** A single documented command (or test-mode hook) that resets the local database to a known seeded state containing:
+  - Seeded local accounts (for deterministic automated evaluation):
+    - `reader1@mylibrary.local` / `password123` (role: `reader`)
+    - `reader2@mylibrary.local` / `password123` (role: `reader`)
+    - `librarian@mylibrary.local` / `password123` (role: `librarian`)
+  - At least 12 initial canonical catalog books (for pagination testing), including at minimum these two pinned books:
+    - `9780140449136` — *The Odyssey* by Homer (`541` pages, `1996`)
+    - `9780441172719` — *Dune* by Frank Herbert (`688` pages, `1965`)
 - **Health Endpoint:** A documented health check endpoint (e.g., `GET /health`) returning `200 OK` when the app and database are ready.
 
 ---

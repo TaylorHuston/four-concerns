@@ -6,7 +6,7 @@ A self-contained, contamination-resistant **Tier 1 web application specification
 
 - [x] Starter PRD drafted ([PRD.md](PRD.md))
 - [x] Sequenced User Stories drafted ([`user-stories/`](user-stories/), `01`–`05` v1 build-up + `06`–`09` post-v1 evolution)
-- [ ] Local mock ISBN API server fixture
+- [x] Local mock ISBN API server fixture ([`acceptance/mock-isbn-server.mjs`](acceptance/mock-isbn-server.mjs))
 - [ ] Story-tagged black-box Playwright acceptance suite
 
 ## How This Spec Is Used
@@ -24,4 +24,4 @@ Internal architecture (database layout, REST vs. RPC/server actions, folder stru
 - [PRD.md](PRD.md) — Shared Starter PRD
 - `implementations/` — Directory for isolated, standalone Git repositories (one per methodology run; gitignored by `mylibrary-spec`). See [implementations/README.md](implementations/README.md) for isolation rules.
 - `user-stories/` — Sequenced User Stories (`01`–`05` forming `v1.0`, `06`–`09` post-v1 evolution)
-- `acceptance/` *(planned)* — Local mock ISBN server fixture and story-tagged Playwright suite
+- `acceptance/` — Local mock ISBN server fixture ([`mock-isbn-server.mjs`](acceptance/mock-isbn-server.mjs)) and planned story-tagged Playwright suite

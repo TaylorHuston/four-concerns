@@ -7,7 +7,10 @@
 Add seeded local authentication and the authenticated application shell so visitors must sign in before using MyLibrary, and signed-in users can see their active identity/role and navigate between primary sections.
 
 ## Required Behavior
-- **Deterministic seeded accounts:** Running the documented reset/seed command initializes at least two distinct `reader` accounts (e.g., Reader A and Reader B) and one `librarian` account with documented local credentials.
+- **Deterministic seeded accounts:** Running the documented reset/seed command initializes the pinned local accounts from `PRD.md`:
+  - `reader1@mylibrary.local` / `password123` (`reader`)
+  - `reader2@mylibrary.local` / `password123` (`reader`)
+  - `librarian@mylibrary.local` / `password123` (`librarian`)
 - **Route & server protection:** Unauthenticated visitors attempting to open protected views (such as `/catalog` or `/my-library`) are redirected to `/login`. Unauthenticated requests to protected server operations are rejected (`401`).
 - **Sign in & sign out:**
   - Submitting valid credentials establishes a session that survives full page reloads and lands the user on `/catalog`.
