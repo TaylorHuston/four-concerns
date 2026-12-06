@@ -50,6 +50,14 @@ node benchmarks/scripts/init-run.mjs \
   --run control-sol62 \
   --methodology "Plain agent (Control)" \
   --out ~/src/four-concerns-runs/mylibrary-control-sol62
+
+# Or stamp out a brownfield run from a pinned external repository commit
+node benchmarks/scripts/init-run.mjs \
+  --app outline-spec \
+  --from-repo /path/to/outline \
+  --ref 48db71c \
+  --run control-sol62 \
+  --methodology "Plain agent (Control)"
 ```
 
 To keep trials fair and reproducible:
@@ -87,4 +95,5 @@ Locked defaults for the initial wave of [MyLibrary](mylibrary-spec/) comparisons
 
 | Target | Tier | Current Status |
 | --- | --- | --- |
-| **[MyLibrary](mylibrary-spec/)** | Tier 1 | Starter [PRD.md](mylibrary-spec/PRD.md), sequenced [`user-stories/`](mylibrary-spec/user-stories/) (`01`–`09`), and [mock ISBN server](mylibrary-spec/acceptance/mock-isbn-server.mjs) ready; Playwright `acceptance/` suite planned. |
+| **[MyLibrary](mylibrary-spec/)** | Tier 1 (Greenfield + Evolution) | Starter [PRD.md](mylibrary-spec/PRD.md), sequenced [`user-stories/`](mylibrary-spec/user-stories/) (`01`–`09`), and [mock ISBN server](mylibrary-spec/acceptance/mock-isbn-server.mjs) ready; Playwright `acceptance/` suite planned. |
+| **[Outline](outline-spec/)** | Tier 2 (Production Brownfield) | Baseline (`48db71c`) + local Vitest runtime verified; Initiative [PRD.md](outline-spec/PRD.md), sequenced [`user-stories/`](outline-spec/user-stories/) (`01`–`04`), and external Vitest [`acceptance/`](outline-spec/acceptance/) suite ready. |

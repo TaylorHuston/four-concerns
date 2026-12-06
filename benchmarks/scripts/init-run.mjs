@@ -15,13 +15,14 @@ Options:
   --run <name>          Required run name (e.g. control-sol62, sourcespec-sol62)
   --app <name>          Benchmark spec under benchmarks/ (default: mylibrary-spec)
   --starter <name>      Starter under benchmarks/starters/ (default: react-express-prisma-sqlite)
-  --ref <git-ref>       Git commit/tag in four-concerns to archive starter from (default: HEAD)
+  --ref <git-ref>       Git commit/tag to archive from (default: HEAD)
+  --from-repo <path>    Initialize from an external brownfield Git repo instead of a starter
   --from-run <path>     Fork from a frozen existing run Git repo instead of a starter
   --out <path>          Destination directory (default: benchmarks/<app>/implementations/<run>)
   --methodology <text>  Methodology label for RUN.md (default: TBD)
   --model <text>        Model label for RUN.md (default: Sol 6.2 (Medium))
   --harness <text>      Harness label for RUN.md (default: Pi)
-  --skip-install        Skip running npm ci and npm run db:reset
+  --skip-install        Skip dependency install and test/dev database initialization
   -h, --help            Show this help message
 `);
 }
@@ -31,6 +32,7 @@ function parseArgs(argv) {
     app: "mylibrary-spec",
     starter: "react-express-prisma-sqlite",
     ref: "HEAD",
+    fromRepo: null,
     fromRun: null,
     out: null,
     run: null,
@@ -65,6 +67,9 @@ function parseArgs(argv) {
           break;
         case "--ref":
           opts.ref = next;
+          break;
+        case "--from-repo":
+          opts.fromRepo = next;
           break;
         case "--from-run":
           opts.fromRun = next;
@@ -145,7 +150,16 @@ function main() {
   }
 
   let baselineLabel;
-  if (opts.fromRun) {
+  if (opts.fromRepo && opts.fromRun) {
+    throw new Error("Pass at most one of --from-repo or --from-run");
+  }
+  if (opts.fromRepo) {
+    const sourceRepoDir = path.resolve(opts.fromRepo);
+    const sha = gitOutput(sourceRepoDir, ["rev-parse", "--short", opts.ref]);
+    baselineLabel = `repo/${path.basename(sourceRepoDir)}@${sha}`;
+    fs.mkdirSync(destDir, { recursive: true });
+    archiveToDir(sourceRepoDir, opts.ref, null, 0, destDir);
+  } else if (opts.fromRun) {
     const sourceRunDir = path.resolve(opts.fromRun);
     const sha = gitOutput(sourceRunDir, ["rev-parse", "--short", opts.ref]);
     baselineLabel = `run/${path.basename(sourceRunDir)}@${sha}`;
@@ -168,6 +182,23 @@ function main() {
   }
 
   fs.copyFileSync(prdSource, path.join(destDir, "PRD.md"));
+
+  // Relax host AGENTS.md rules that forbid all new .md files so spec/workflow directories work
+  const agentsPath = path.join(destDir, "AGENTS.md");
+  if (fs.existsSync(agentsPath)) {
+    const agentsContent = fs.readFileSync(agentsPath, "utf8");
+    const blanketMdRule = "- Critical – Do not create new markdown (.md) files.";
+    if (agentsContent.includes(blanketMdRule)) {
+      fs.writeFileSync(
+        agentsPath,
+        agentsContent.replace(
+          blanketMdRule,
+          "- Do not create unsolicited top-level markdown (.md) files; specification or workflow files inside dedicated methodology directories (such as `openspec/`, `.sourcespec/`, or `specs/`) are allowed.",
+        ),
+        "utf8",
+      );
+    }
+  }
 
   // Replace generic package name with the app slug (keeps run repo looking like a real app)
   const appSlug = opts.app.replace(/-spec$/, "");
@@ -208,13 +239,48 @@ function main() {
     { cwd: destDir, stdio: "inherit" },
   );
 
-  if (!opts.skipInstall && fs.existsSync(path.join(destDir, "package.json"))) {
-    const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-    const installCmd = fs.existsSync(path.join(destDir, "package-lock.json"))
-      ? "ci"
-      : "install";
-    execFileSync(npm, [installCmd], { cwd: destDir, stdio: "inherit" });
-    execFileSync(npm, ["run", "db:reset"], { cwd: destDir, stdio: "inherit" });
+  const pkgJsonPath = path.join(destDir, "package.json");
+  if (!opts.skipInstall && fs.existsSync(pkgJsonPath)) {
+    const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
+    const usesCorepackYarn =
+      typeof pkg.packageManager === "string" && pkg.packageManager.startsWith("yarn@");
+
+    if (usesCorepackYarn) {
+      const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+      execFileSync(npx, ["--yes", "corepack", "yarn", "install", "--immutable"], {
+        cwd: destDir,
+        stdio: "inherit",
+      });
+      if (pkg.scripts?.["db:migrate"] && fs.existsSync(path.join(destDir, ".env.test"))) {
+        const testEnv = { ...process.env, NODE_ENV: "test" };
+        if (pkg.scripts?.["db:rollback"]) {
+          spawnSync(npx, ["--yes", "corepack", "yarn", "db:reset"], {
+            cwd: destDir,
+            env: testEnv,
+            stdio: "inherit",
+          });
+        }
+        spawnSync(npx, ["--yes", "corepack", "yarn", "db:create"], {
+          cwd: destDir,
+          env: testEnv,
+          stdio: "ignore",
+        });
+        execFileSync(npx, ["--yes", "corepack", "yarn", "db:migrate"], {
+          cwd: destDir,
+          env: testEnv,
+          stdio: "inherit",
+        });
+      }
+    } else {
+      const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+      const installCmd = fs.existsSync(path.join(destDir, "package-lock.json"))
+        ? "ci"
+        : "install";
+      execFileSync(npm, [installCmd], { cwd: destDir, stdio: "inherit" });
+      if (pkg.scripts?.["db:reset"]) {
+        execFileSync(npm, ["run", "db:reset"], { cwd: destDir, stdio: "inherit" });
+      }
+    }
   }
 
   const repoName = `${appSlug}-${opts.run}`;
