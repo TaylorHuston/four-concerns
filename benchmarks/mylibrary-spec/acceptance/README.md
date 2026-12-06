@@ -49,6 +49,28 @@ ISBN_API_BASE_URL=http://127.0.0.1:4199
 node --test benchmarks/mylibrary-spec/acceptance/mock-isbn-server.test.mjs
 ```
 
-## Story-Tagged Playwright Suite *(planned)*
+## Story-Tagged Playwright Suite
 
-Black-box Playwright tests (`@story-01` through `@story-09`) will live here and drive any implementation externally via `APP_URL`, `MOCK_ISBN_URL`, and `RESET_CMD`.
+External black-box Playwright tests live under `tests/` and drive any MyLibrary implementation strictly through its observable HTTP/UI contract (`APP_URL` and a disposable database via `npm run db:reset`).
+
+### Running Against an Implementation
+
+```bash
+node benchmarks/mylibrary-spec/acceptance/run-acceptance.mjs \
+  --app benchmarks/mylibrary-spec/implementations/<run-name> \
+  --grep @story-01
+```
+
+`run-acceptance.mjs` automatically starts `mock-isbn-server.mjs` on an ephemeral port (`ISBN_API_BASE_URL` / `MOCK_ISBN_URL`), resets a disposable SQLite database in the OS temp directory (leaving the implementation's local `.data/` database untouched), boots the built app on an ephemeral port, waits for `GET /health`, runs the matching Playwright tests, and shuts down cleanly.
+
+Requirements:
+- `playwright` CLI (`@playwright/test`) available on `PATH`
+- A local Chromium or Chrome executable (override with `CHROMIUM_EXECUTABLE=/path/to/chrome` if needed)
+
+### Current Coverage
+
+- `@story-01` (`tests/story-01-auth-and-shell.spec.js`): public `GET /health`, unauthenticated redirects from `/catalog` and `/my-library` to `/login`, sign-in and reload persistence for all three pinned accounts, signed-in redirect away from `/login`, invalid-credential error + email preservation, blank-field validation, in-flight duplicate-submit prevention, navigation + sign-out session clearing, `404` state on unknown routes, and mobile/desktop viewport overflow checks.
+- `@story-02` (`tests/story-02-catalog-and-isbn-lookup.spec.js`): seeded catalog pagination and pinned books (`/books/9780140449136`, `/books/9780441172719`), `404` on missing ISBN, search/sort/URL-query reload persistence and empty state, cache-first lookup with hyphenated ISBN-10 normalization (`0` external calls), invalid-checksum rejection before calling external service, external `200` lookup + ISBN-10 trailing `X` normalization + subsequent cache hit, graceful manual fallback on `404` / `503` / timeout (`504`), and librarian-only metadata editing + confirmation-gated deletion.
+- `@story-03` (`tests/story-03-shelves-and-reading-lifecycle.spec.js`): personal shelf add/update lifecycle (`want-to-read` → `reading` with out-of-range progress validation → `finished`), strict `dnf` stopping-point + non-empty reason enforcement (both on initial creation and when transitioning from `reading`), row-level isolation between `reader1` and `reader2`, confirmation-gated remove-from-shelf, and protected catalog deletion (`409` while shelved, clean delete once unreferenced).
+- `@story-04` (`tests/story-04-ratings-and-reviews.spec.js`): unrated state (no `0.00`/`NaN`), quarter-star rating creation/editing/deletion with confirmation and `/catalog` average display, server-side rejection of invalid `3.30` ratings, review-only submissions without numeric ratings, strict `DNF` exclusion from public averages with dynamic `dnf` ↔ `finished` toggling, and multi-reader review ownership isolation.
+- `@story-05` (`tests/story-05-reading-goal-and-my-library.spec.js`): empty `/my-library` state, shelf listing with `/books/:isbn13` links and URL-synced status filter/search/sort reload persistence, annual reading goal counting strictly finished books (excluding `dnf`), server-side rejection of invalid goal targets (`0`, `-3`, `4.5`), immediate decrement when switching `finished` → `dnf`, and per-user goal/library isolation.
