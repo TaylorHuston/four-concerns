@@ -37,6 +37,21 @@ Choose the baseline level that matches what a given comparison is trying to meas
 
 ## Isolation & Run Hygiene
 
+Use [`benchmarks/scripts/init-run.mjs`](scripts/init-run.mjs) to stamp out a clean, standalone Git repository per run from a committed starter (or from a frozen `v1.0` run repo via `--from-run`):
+
+```bash
+# Stamp out a run inside benchmarks/mylibrary-spec/implementations/
+node benchmarks/scripts/init-run.mjs \
+  --run control-sol62 \
+  --methodology "Plain agent (Control)"
+
+# Or stamp outside the parent workspace tree if your agent harness walks up past .git
+node benchmarks/scripts/init-run.mjs \
+  --run control-sol62 \
+  --methodology "Plain agent (Control)" \
+  --out ~/src/four-concerns-runs/mylibrary-control-sol62
+```
+
 To keep trials fair and reproducible:
 
 1. **Standalone Git root per run:** Initialize each `benchmarks/<app>-spec/implementations/<run-name>/` as its own independent Git repository (never tracked inside `four-concerns`).
