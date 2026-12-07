@@ -91,10 +91,11 @@ _12/6/2026_
 
 - **Guided workflow handoffs (`sspc-change` → `sspc-implementation-brief` → `sspc-behaviors` / `sspc-close-change`):**
   - After a Change proposal is approved in `sspc-change`, explicitly prompt the user with concrete next-step choices—e.g., suggesting `/sspc-implementation-brief` for touchpoint/blast-radius assessment vs. proceeding directly to implementation (mirroring OpenSpec's guided flow without sacrificing human approval boundaries).
-- **Reduce `functions-catalog.yaml` noise (`sspc-functions`):**
+- **Reduce `functions-catalog.yaml` noise & reconciliation friction (`sspc-functions` / `sspc-close-change`):**
   - Exclude or collapse anonymous inline callbacks (`name: null`, currently 74% of entries) so the catalog focuses on named modules, routes, handlers, and components rather than ballooning to 2.3× the app's size.
   - Classify BDD/E2E directories like `features/` as `test` instead of `unclassified`.
   - Resolve `tsconfig.json` `typeRoots` relative to `--app` rather than `process.cwd()`.
+  - _(Added at Story 9)_ Eliminate brittle `@utf16:<offset>` IDs and add safe auto-reconciliation for uncurated catalog entries. In Story 9 closeout, 28 renamed Gherkin steps and shifted anonymous-callback offsets caused `sspc-functions write` to refuse updating, blocking `/sspc-close-change` for an extra approval turn and forcing the agent through an 11-turn workaround (copying the repo to `/tmp`, generating a fresh catalog, writing ad-hoc Python scripts to remap IDs by hand, and re-running the full 71-scenario Playwright BDD suite even though zero code/tests changed) solely to preserve uncurated placeholder records. Unmatched prior IDs with no curated human metadata and no external references should auto-prune/replace cleanly, reserving manual reconciliation prompts for entries that actually hold authored semantics or references.
 - **Give `tests-catalog.yaml` visibility into Gherkin/BDD suites (`sspc-tests`):**
   - Optionally index `.feature` scenarios (or record explicit links to `features/*.feature`) so the test catalog isn't blind to 92% of verification in BDD-first repos.
   - Flag uncurated placeholder descriptions (`"Review what this declared test checks: ..."`) during `check`.
@@ -131,10 +132,48 @@ _12/6/2026_
     - **Failure root cause:** `ShelfEditor.tsx` restricted a `finished` book's dropdown to `["finished", "want-to-read"]`, breaking Story 04 and Story 05 `finished → dnf` flows—an immediate UI regression that its 112 backend-only Vitest tests never caught. It also silently chose to retain read history on shelf removal (unlike SourceSpec, which asked first).
   - **Efficiency note on Story 7:** Even with `/sspc-implementation-brief` and the repair pass, SourceSpec was **57% cheaper ($1.27 vs. $2.98), 54% fewer turns (68 vs. 148), 69% fewer tokens (~5.38M vs. ~17.62M), and touched roughly half the app/test diff (+377/-35 across 11 files vs. +870/-153 across 21 files)** compared to OpenSpec.
 
-### Cumulative Metrics Through Story 7 (via `collect-metrics.mjs`)
+- Story 8 _(Review Flagging & Librarian Moderation)_
+  - Plain agent passed all 43 black-box tests (`@story-01`–`@story-08`) after first pass (55/55 Vitest)
+    - Rough token usage: ~1.26M total (~54.2k uncached in / ~1.19M cache read / ~14.4k out, ~$0.37, 30 turns, 7m 7s active)
+  - SourceSpec passed all 43 black-box tests (`@story-01`–`@story-08`) after first pass (5/5 Vitest + 69/69 Cucumber/Playwright BDD scenarios / 627 steps + catalogs passing, 601 functions)
+    - Rough token usage: ~3.49M total (~173.4k uncached in / ~3.29M cache read / ~25.0k out, ~$0.93, 54 turns, 13m 24s active; includes `/sspc-change`, `/sspc-implementation-brief`, and `/sspc-close-change`)
+    - Again surfaced three sharp cross-story defaults before coding: keeping DNF-excluded ratings private out of the librarian moderation queue, blocking delete-and-repost bypass on hidden reviews, and resolving only the selected flag on Dismiss vs. all open flags on Hide.
+  - OpenSpec passed all 43 black-box tests (`@story-01`–`@story-08`) after first pass (120/120 Vitest)
+    - Rough token usage: ~8.10M total (~256.6k uncached in / ~7.81M cache read / ~28.5k out, ~$1.58, 108 turns, 15m 51s active; includes archiving Story 8)
+  - **Efficiency note on Story 8:** SourceSpec was **41% cheaper ($0.93 vs. $1.58), 50% fewer turns (54 vs. 108), and 57% fewer tokens (~3.49M vs. ~8.10M)** than OpenSpec while passing 43/43 on the first pass.
+
+- Story 9 _(Personal Yearly Reading Statistics & DNF Revisit — completes Round 1)_
+  - Plain agent passed all 46 black-box tests (`@story-01`–`@story-09`) after first pass (57/57 Vitest)
+    - Rough token usage: ~1.39M total (~64.2k uncached in / ~1.31M cache read / ~13.1k out, ~$0.39, 27 turns, 6m 52s active)
+  - SourceSpec passed all 46 black-box tests (`@story-01`–`@story-09`) after first pass (5/5 Vitest + 71/71 Cucumber/Playwright BDD scenarios / 654 steps + all 3 catalogs passing, 634 functions)
+    - Rough token usage: ~4.47M total (~104.7k uncached in / ~4.34M cache read / ~23.3k out, ~$0.88, 60 turns, 12m 46s active; includes `/sspc-change`, `/sspc-implementation-brief`, `/sspc-close-change`, and manual catalog-ID reconciliation)
+    - `/sspc-change` cross-referenced its archived Story 7 Change to catch the exact rule narrowing between Story 7 and Story 9 (a restarted in-progress read after a DNF stays excluded from public ratings until finished) and confirmed three clean defaults upfront (personal rating average per distinct book, rounding/undated DNF handling, and public-rating eligibility after shelf edits or deleting the only qualifying finish).
+    - **Closeout friction note:** Implementation finished cleanly at turn 44, but `sspc-functions write` refused to refresh because 28 prior IDs shifted (renamed Gherkin steps and `@utf16:<offset>` anonymous-callback positions). Reconciling those uncurated IDs during `/sspc-close-change` required an extra user approval plus 11 turns of `/tmp` scratch-copy + Python remapping and an unnecessary full BDD re-run (logged in **Proposed SourceSpec Improvements** above).
+  - OpenSpec passed all 46 black-box tests (`@story-01`–`@story-09`) after first pass (128/128 Vitest)
+    - Rough token usage: ~6.22M total (~136.5k uncached in / ~6.06M cache read / ~23.5k out, ~$1.11, 80 turns, 11m 16s active; includes archiving `yearly-reading-stats-and-dnf-restarts`)
+  - **Efficiency note on Story 9:** Even including the 11-turn catalog-reconciliation detour, SourceSpec was **21% cheaper ($0.88 vs. $1.11), 25% fewer turns (60 vs. 80), and 28% fewer tokens (~4.47M vs. ~6.22M)** than OpenSpec.
+
+## Final Round 1 Cumulative Metrics — Stories 1–9 (via `collect-metrics.mjs`)
 
 | Run | Sessions | Prompts | Turns | Tool Calls | Active Time | Uncached In | Cache Read | Output | Cost ($) | App & Test Diff | Specs & Workflow Diff |
 | --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --- | --- |
-| **control-sol62** | 8 | 18 | 175 | 157 | 42m 15s | 605.6k | 6.55M | 94.0k | $2.81 | 41f (+3,521 / -16) | 1f (+1 / -0) |
-| **sourcespec-sol62** | 8 | 52 | 396 | 351 | 89m 39s | 864.4k | 24.79M | 181.9k | $5.94 | 36f (+4,020 / -27) | 40f (+10,857 / -0) |
-| **openspec-sol62** | 8 | 65 | 642 | 587 | 101m 56s | 1.33M | 49.63M | 200.5k | $9.57 | 44f (+3,886 / -12) | 55f (+2,144 / -0) |
+| **control-sol62** | 10 | 24 | 232 | 209 | 56m 14s | 724.0k | 9.05M | 121.6k | $3.57 | 50f (+4,284 / -19) | 1f (+1 / -0) |
+| **sourcespec-sol62** | 10 | 66 | 510 | 451 | 115m 49s | 1.14M | 32.41M | 230.2k | $7.75 | 44f (+4,605 / -28) | 43f (+12,642 / -0) |
+| **openspec-sol62** | 10 | 83 | 830 | 757 | 129m 3s | 1.73M | 63.50M | 252.5k | $12.27 | 49f (+4,714 / -12) | 72f (+2,852 / -0) |
+
+### Phase Breakdown (`v1.0` Stories 1–5 vs. Phase 2 Stories 6–9)
+
+| Run | `v1.0` (Stories 1–5) | Phase 2 (Stories 6–9) | Round 1 Total | Black-Box First-Pass Rate | Final Own Suite |
+| --- | --- | --- | --- | --- | --- |
+| **control-sol62** | $1.77 / 116 turns / 28m 53s | $1.80 / 116 turns / 27m 21s | **$3.57 / 232 turns / 56m 14s** | **9/9 stories** (46/46; 1 Vitest DB-race repair on Story 7) | 57 Vitest (0 browser) |
+| **sourcespec-sol62** | $3.68 / 261 turns / 58m 23s | $4.07 / 249 turns / 57m 26s | **$7.75 / 510 turns / 115m 49s** | **8/9 stories** (46/46; 1 repair pass on Story 7) | 5 Vitest + 71 Playwright BDD (654 steps) |
+| **openspec-sol62** | $5.28 / 386 turns / 63m 7s | $6.99 / 444 turns / 65m 56s | **$12.27 / 830 turns / 129m 3s** | **7/9 stories** (46/46; repairs on Stories 1 & 7) | 128 Vitest (0 browser) |
+
+### Round 1 Takeaways
+
+- **Control remains the fastest and cheapest on a ~4.5k-LOC greenfield app ($3.57, 232 turns)** and hit 9/9 first-pass on the black-box suite—confirming that at this app size, a capable frontier model with clean stories does not need heavy workflow scaffolding to ship working code. The tradeoff is zero living behavioral spec, zero browser tests, and no structured change/rationale history.
+- **SourceSpec beat OpenSpec decisively on both cost and verification depth across Round 1:** **37% cheaper overall ($7.75 vs. $12.27)**, **39% fewer turns (510 vs. 830)**, **48% fewer total tokens (~33.8M vs. ~65.5M)**, and **10% faster wall-clock time (115m 49s vs. 129m 3s)**—while maintaining 71 real Chromium Playwright BDD scenarios (654 steps) instead of backend-only Vitest tests and hitting 8/9 first-pass vs. OpenSpec's 7/9.
+- **Adding `/sspc-implementation-brief` in Phase 2 widened SourceSpec's advantage:** across Stories 6–9, SourceSpec cost **42% less ($4.07 vs. $6.99)** and used **44% fewer turns (249 vs. 444)** than OpenSpec, while consistently surfacing subtle cross-story edge cases and defaults to the human *before* coding on Stories 6, 7, 8, and 9.
+- **Clear improvement targets before Round 2:** The Story 7 test-weakening incident and the Story 9 function-catalog ID reconciliation detour both point to concrete, high-leverage fixes in `sourcespec` (`sspc-functions` dropping anonymous callbacks / `@utf16` offsets and auto-reconciling uncurated IDs; `sspc-behaviors` guarding against silent scenario weakening and improving Gherkin readability; `sspc-change` guided handoffs; `sspc-tests` Gherkin visibility).
+
+_12/07/2026_
