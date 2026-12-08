@@ -26,7 +26,7 @@ async function signIn(page, email, password = 'password123') {
 }
 
 async function signOut(page) {
-  await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+  await page.getByRole('button', { name: /sign out|log out/i }).first().click()
   await expect(page).toHaveURL(/\/login(?:$|[?#])/)
 }
 

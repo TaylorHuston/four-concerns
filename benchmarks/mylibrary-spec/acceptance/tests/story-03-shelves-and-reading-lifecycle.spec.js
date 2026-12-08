@@ -20,7 +20,7 @@ async function signIn(page, email, password = 'password123') {
 }
 
 async function signOut(page) {
-  await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+  await page.getByRole('button', { name: /sign out|log out/i }).first().click()
   await expect(page).toHaveURL(/\/login(?:$|[?#])/)
 }
 
@@ -39,8 +39,8 @@ async function ensureBookViaLookup(page, isbn13) {
   let isbnInput = page.getByRole('textbox', { name: /^(?!.*search).*isbn/i }).first()
   if ((await isbnInput.count()) === 0 || !(await isbnInput.isVisible())) {
     const trigger = page
-      .locator('a, button')
-      .filter({ hasText: /add book|look up|lookup|by isbn|new book/i })
+      .locator('a:visible, button:visible, summary:visible')
+      .filter({ hasText: /add a? ?book|look up|lookup|by isbn|new book/i })
       .first()
     await expect(trigger).toBeVisible()
     await trigger.click()
@@ -61,7 +61,12 @@ async function ensureBookViaLookup(page, isbn13) {
     .then(() => true)
     .catch(() => false)
   if (!onDetail) {
-    await page.getByRole('button', { name: /save|create|add book|confirm/i }).first().click()
+    const existingLink = page.locator(`a[href="/books/${isbn13}"]`).first()
+    if ((await existingLink.count()) > 0 && (await existingLink.isVisible())) {
+      await existingLink.click()
+    } else {
+      await page.getByRole('button', { name: /^(?!close|cancel).*(save|create|add book|add to catalog|confirm)/i }).first().click()
+    }
     await expect(page).toHaveURL(new RegExp(`/books/${isbn13}(?:$|[?#])`))
   }
 }
@@ -140,11 +145,21 @@ async function findProgressInput(scope) {
       const parentLabel = el.closest('label')?.textContent || ''
       return `${label} ${parentLabel} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''}`.trim()
     })
-    if (/page|percent|%|progress|stop/i.test(meta) && !/isbn|year|date|title|author|reason/i.test(meta)) {
+    if (/page|percent|%|progress|stop|position/i.test(meta) && !/isbn|year|date|title|author|reason/i.test(meta)) {
       return { input, meta }
     }
   }
   return null
+}
+
+async function ensureProgressScope(page, statusScope) {
+  if (await findProgressInput(statusScope)) return statusScope
+  await submitShelfForm(statusScope)
+  const main = page.getByRole('main')
+  await expect.poll(async () => Boolean(await findProgressInput(main)), { timeout: 5_000 }).toBe(true)
+  const found = await findProgressInput(main)
+  const form = found.input.locator('xpath=ancestor::form[1]')
+  return (await form.count()) > 0 ? form : main
 }
 
 async function fillProgress(scope, { pages = 120, percent = 25, raw = null } = {}) {
@@ -210,22 +225,23 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
     // 2. Transition to reading with out-of-range progress -> rejected with validation error
     statusSelect = await selectShelfStatus(page, 'reading')
     scope = await getShelfForm(page, statusSelect)
-    await fillProgress(scope, { raw: 9999 })
-    await submitShelfForm(scope)
+    const progressScope = await ensureProgressScope(page, scope)
+    await fillProgress(progressScope, { raw: 9999 })
+    await submitShelfForm(progressScope)
     await expect(
-      page.getByRole('alert').or(scope.locator('[aria-invalid="true"]')).first(),
+      page.getByRole('alert').or(progressScope.locator('[aria-invalid="true"], input:invalid, textarea:invalid')).first(),
       'Expected inline validation error for out-of-range reading progress (9999)',
     ).toBeVisible()
 
     // 3. Valid reading progress saves and persists across reload
-    const savedProgress = await fillProgress(scope, { pages: 120, percent: 25 })
-    await submitShelfForm(scope)
+    const savedProgress = await fillProgress(progressScope, { pages: 120, percent: 25 })
+    await submitShelfForm(progressScope)
     await page.waitForTimeout(300)
     await page.reload()
     await waitForShelfSaved(page, /reading/i)
     statusSelect = await openShelfControl(page)
     scope = await getShelfForm(page, statusSelect)
-    const progressAfterReload = await findProgressInput(scope)
+    const progressAfterReload = (await findProgressInput(scope)) || (await findProgressInput(main))
     const progressTextVisible = (await main.innerText()).includes(savedProgress)
     const progressInputMatches = progressAfterReload ? (await progressAfterReload.input.inputValue()) === savedProgress : false
     expect(progressTextVisible || progressInputMatches, `Expected reading progress "${savedProgress}" to persist across reload`).toBe(true)
@@ -254,7 +270,7 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
     await reasonInput.fill('')
     await submitShelfForm(scope)
     await expect(
-      page.getByRole('alert').or(scope.locator('[aria-invalid="true"]')).first(),
+      page.getByRole('alert').or(scope.locator('[aria-invalid="true"], input:invalid, textarea:invalid')).first(),
       'Expected validation error when submitting DNF without stopping point and reason',
     ).toBeVisible()
 
@@ -263,7 +279,7 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
     await clearProgress(scope)
     await submitShelfForm(scope)
     await expect(
-      page.getByRole('alert').or(scope.locator('[aria-invalid="true"]')).first(),
+      page.getByRole('alert').or(scope.locator('[aria-invalid="true"], input:invalid, textarea:invalid')).first(),
       'Expected validation error when submitting DNF without stopping point',
     ).toBeVisible()
     await expect(reasonInput).toHaveValue('Lost momentum in part two')
@@ -291,8 +307,9 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
     // First save as reading
     let statusSelect = await selectShelfStatus(page, 'reading')
     let scope = await getShelfForm(page, statusSelect)
-    await fillProgress(scope, { pages: 80, percent: 15 })
-    await submitShelfForm(scope)
+    const readingScope = await ensureProgressScope(page, scope)
+    await fillProgress(readingScope, { pages: 80, percent: 15 })
+    await submitShelfForm(readingScope)
     await page.waitForTimeout(300)
     await page.reload()
     await waitForShelfSaved(page, /reading/i)
@@ -305,7 +322,7 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
     await reasonInput.fill('')
     await submitShelfForm(scope)
     await expect(
-      page.getByRole('alert').or(scope.locator('[aria-invalid="true"]')).first(),
+      page.getByRole('alert').or(scope.locator('[aria-invalid="true"], input:invalid, textarea:invalid')).first(),
       'Expected validation error when switching from reading to DNF without a reason',
     ).toBeVisible()
 

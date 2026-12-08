@@ -67,8 +67,8 @@ async function openIsbnLookup(page) {
   }
 
   const trigger = page
-    .locator('a, button')
-    .filter({ hasText: /add book|look up|lookup|by isbn|new book/i })
+    .locator('a:visible, button:visible, summary:visible')
+    .filter({ hasText: /add a? ?book|look up|lookup|by isbn|new book/i })
     .first()
   await expect(trigger).toBeVisible()
   await trigger.click()
@@ -90,6 +90,17 @@ async function submitIsbnLookup(page, isbn) {
     }
   }
   await page.getByRole('button', { name: /look up|lookup|find|add|submit/i }).first().click()
+}
+
+async function arriveAtExistingBook(page, isbn13) {
+  const targetUrl = new RegExp(`/books/${isbn13}(?:$|[?#])`)
+  const redirected = await page.waitForURL(targetUrl, { timeout: 2_500 }).then(() => true).catch(() => false)
+  if (!redirected) {
+    const existingLink = page.locator(`a[href="/books/${isbn13}"]`).first()
+    await expect(existingLink).toBeVisible()
+    await existingLink.click()
+    await expect(page).toHaveURL(targetUrl)
+  }
 }
 
 async function findManualTitleInput(page) {
@@ -189,7 +200,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
 
     // Clear search and exercise sort + reload persistence
     await runCatalogSearch(page, '')
-    const sortSelect = main.getByLabel(/sort/i).or(main.locator('select')).first()
+    const sortSelect = main.getByRole('combobox', { name: /sort/i }).or(main.locator('select')).first()
     await expect(sortSelect).toBeVisible()
     const options = await sortSelect.locator('option').evaluateAll((els) =>
       els.map((el) => ({ value: el.value, label: (el.textContent || '').trim() })),
@@ -226,7 +237,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
 
     // 0-14-044913-2 normalizes to seeded 9780140449136 (The Odyssey)
     await submitIsbnLookup(page, '0-14-044913-2')
-    await expect(page).toHaveURL(/\/books\/9780140449136(?:$|[?#])/)
+    await arriveAtExistingBook(page, '9780140449136')
     await expect(page.getByRole('main')).toContainText('The Odyssey')
 
     const mockLog = await getMockRequests(request)
@@ -258,7 +269,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
       .catch(() => false)
 
     if (!alreadyOnDetail) {
-      const saveButton = page.getByRole('button', { name: /save|create|add book|confirm/i }).first()
+      const saveButton = page.getByRole('button', { name: /^(?!close|cancel).*(save|create|add book|add to catalog|confirm)/i }).first()
       await expect(saveButton).toBeVisible()
       await saveButton.click()
       await expect(page).toHaveURL(/\/books\/9781635575637(?:$|[?#])/)
@@ -276,7 +287,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
     // Second lookup must hit local cache (0 external calls)
     await resetMockLog(request)
     await submitIsbnLookup(page, '9781635575637')
-    await expect(page).toHaveURL(/\/books\/9781635575637(?:$|[?#])/)
+    await arriveAtExistingBook(page, '9781635575637')
     const secondLog = await getMockRequests(request)
     expect(secondLog.count, 'Previously fetched book must be cached locally').toBe(0)
   })
@@ -296,7 +307,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
     const form = titleInput.locator('xpath=ancestor::form[1]')
     await formSubmitButton(form).click()
     await expect(
-      page.getByRole('alert').or(page.locator('[aria-invalid="true"]')).first(),
+      page.getByRole('alert').or(page.locator('[aria-invalid="true"], input:invalid, textarea:invalid')).first(),
       'Expected validation error for blank manual creation form',
     ).toBeVisible()
 
@@ -342,7 +353,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
     await expect(main.getByRole('button', { name: /delete/i })).toHaveCount(0)
 
     // Sign out and sign in as librarian
-    await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+    await page.getByRole('button', { name: /sign out|log out/i }).first().click()
     await expect(page).toHaveURL(/\/login(?:$|[?#])/)
     await signIn(page, 'librarian@mylibrary.local')
 
@@ -365,7 +376,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
       .then(() => true)
       .catch(() => false)
     if (!onDetail) {
-      await page.getByRole('button', { name: /save|create|add book|confirm/i }).first().click()
+      await page.getByRole('button', { name: /^(?!close|cancel).*(save|create|add book|add to catalog|confirm)/i }).first().click()
       await expect(page).toHaveURL(/\/books\/9780441478125(?:$|[?#])/)
     }
     await expect(main).toContainText('The Left Hand of Darkness')

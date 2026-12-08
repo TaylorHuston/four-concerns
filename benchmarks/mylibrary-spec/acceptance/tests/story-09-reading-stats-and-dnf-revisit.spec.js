@@ -28,7 +28,7 @@ async function signIn(page, email, password = 'password123') {
 }
 
 async function signOut(page) {
-  await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+  await page.getByRole('button', { name: /sign out|log out/i }).first().click()
   await expect(page).toHaveURL(/\/login(?:$|[?#])/)
 }
 
@@ -56,8 +56,8 @@ async function ensureManualBook(page, { isbn13, title, authors, pageCount, publi
   let isbnInput = page.getByRole('textbox', { name: /^(?!.*search).*isbn/i }).first()
   if ((await isbnInput.count()) === 0 || !(await isbnInput.isVisible())) {
     const trigger = page
-      .locator('a, button')
-      .filter({ hasText: /add book|look up|lookup|by isbn|new book/i })
+      .locator('a:visible, button:visible, summary:visible')
+      .filter({ hasText: /add a? ?book|look up|lookup|by isbn|new book/i })
       .first()
     await expect(trigger).toBeVisible()
     await trigger.click()

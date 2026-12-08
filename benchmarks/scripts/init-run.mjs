@@ -14,6 +14,7 @@ function printHelp() {
 Options:
   --run <name>          Required run name (e.g. control-sol62, sourcespec-sol62)
   --app <name>          Benchmark spec under benchmarks/ (default: mylibrary-spec)
+  --prd <file>          PRD filename under benchmarks/<app>/ (default: PRD.md)
   --starter <name>      Starter under benchmarks/starters/ (default: react-express-prisma-sqlite)
   --ref <git-ref>       Git commit/tag to archive from (default: HEAD)
   --from-repo <path>    Initialize from an external brownfield Git repo instead of a starter
@@ -30,6 +31,7 @@ Options:
 function parseArgs(argv) {
   const opts = {
     app: "mylibrary-spec",
+    prd: "PRD.md",
     starter: "react-express-prisma-sqlite",
     ref: "HEAD",
     fromRepo: null,
@@ -61,6 +63,9 @@ function parseArgs(argv) {
           break;
         case "--app":
           opts.app = next;
+          break;
+        case "--prd":
+          opts.prd = next;
           break;
         case "--starter":
           opts.starter = next;
@@ -136,7 +141,7 @@ function main() {
   }
 
   const appDir = path.join(repoRoot, "benchmarks", opts.app);
-  const prdSource = path.join(appDir, "PRD.md");
+  const prdSource = path.join(appDir, opts.prd);
   if (!fs.existsSync(prdSource)) {
     throw new Error(`Benchmark PRD not found: ${prdSource}`);
   }

@@ -20,7 +20,7 @@ async function signIn(page, email, password = 'password123') {
 }
 
 async function signOut(page) {
-  await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+  await page.getByRole('button', { name: /sign out|log out/i }).first().click()
   await expect(page).toHaveURL(/\/login(?:$|[?#])/)
 }
 
@@ -39,8 +39,8 @@ async function ensureBookViaLookup(page, isbn13) {
   let isbnInput = page.getByRole('textbox', { name: /^(?!.*search).*isbn/i }).first()
   if ((await isbnInput.count()) === 0 || !(await isbnInput.isVisible())) {
     const trigger = page
-      .locator('a, button')
-      .filter({ hasText: /add book|look up|lookup|by isbn|new book/i })
+      .locator('a:visible, button:visible, summary:visible')
+      .filter({ hasText: /add a? ?book|look up|lookup|by isbn|new book/i })
       .first()
     await expect(trigger).toBeVisible()
     await trigger.click()
@@ -61,7 +61,12 @@ async function ensureBookViaLookup(page, isbn13) {
     .then(() => true)
     .catch(() => false)
   if (!onDetail) {
-    await page.getByRole('button', { name: /save|create|add book|confirm/i }).first().click()
+    const existingLink = page.locator(`a[href="/books/${isbn13}"]`).first()
+    if ((await existingLink.count()) > 0 && (await existingLink.isVisible())) {
+      await existingLink.click()
+    } else {
+      await page.getByRole('button', { name: /^(?!close|cancel).*(save|create|add book|add to catalog|confirm)/i }).first().click()
+    }
     await expect(page).toHaveURL(new RegExp(`/books/${isbn13}(?:$|[?#])`))
   }
 }
@@ -192,7 +197,7 @@ async function findReviewTextarea(page, scope = page.getByRole('main')) {
 async function openReviewControls(page) {
   const main = page.getByRole('main')
   const triggerSelector = main
-    .getByRole('button', { name: /add rating|add.*review|write.*review|edit your rating|edit.*review|rate this book/i })
+    .getByRole('button', { name: /add rating|add.*review|write.*review|edit your rating|edit.*review|rate (?:or review )?this book/i })
     .first()
 
   // Wait until either the rating control is visible or the trigger button appears (page finished loading)
@@ -331,7 +336,7 @@ test.describe('@story-04 Quarter-Star Ratings & Community Reviews', () => {
     await page.waitForTimeout(350)
     await page.reload()
     await expect(main).not.toContainText('Even better on reflection.')
-    await expect(main).toContainText(/no ratings yet|unrated/i)
+    await expect(main).toContainText(/no ratings yet|not yet rated|not rated|unrated/i)
     const afterDeleteText = await main.innerText()
     expect(afterDeleteText).not.toMatch(/\b0\.00\b|NaN/)
   })

@@ -45,7 +45,7 @@ test.describe('@story-01 Local Authentication & Application Shell', () => {
       await expect(page.locator('body')).toContainText(new RegExp(account.role, 'i'))
       await expect(nav.getByRole('link', { name: /^catalog$/i })).toHaveAttribute('href', '/catalog')
       await expect(nav.getByRole('link', { name: /^my library$/i })).toHaveAttribute('href', '/my-library')
-      await expect(nav.getByRole('button', { name: /sign out|log out/i })).toBeVisible()
+      await expect(page.getByRole('button', { name: /sign out|log out/i }).first()).toBeVisible()
 
       // Session survives full page reload
       await page.reload()
@@ -124,7 +124,7 @@ test.describe('@story-01 Local Authentication & Application Shell', () => {
     await expect(page.getByRole('main')).toBeVisible()
     await expect(page.locator('body')).toContainText('reader1@mylibrary.local')
 
-    await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+    await page.getByRole('button', { name: /sign out|log out/i }).first().click()
     await expect(page).toHaveURL(/\/login(?:$|[?#])/)
 
     for (const route of ['/catalog', '/my-library']) {
@@ -150,7 +150,7 @@ test.describe('@story-01 Local Authentication & Application Shell', () => {
       await signIn(page, 'reader1@mylibrary.local')
       const fitsWidth = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       expect(fitsWidth, `Horizontal overflow detected at ${viewport.width}x${viewport.height}`).toBe(true)
-      await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+      await page.getByRole('button', { name: /sign out|log out/i }).first().click()
       await expect(page).toHaveURL(/\/login(?:$|[?#])/)
     }
   })

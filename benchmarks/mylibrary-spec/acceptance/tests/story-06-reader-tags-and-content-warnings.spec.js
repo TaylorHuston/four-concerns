@@ -18,7 +18,7 @@ async function signIn(page, email, password = 'password123') {
 }
 
 async function signOut(page) {
-  await primaryNav(page).getByRole('button', { name: /sign out|log out/i }).click()
+  await page.getByRole('button', { name: /sign out|log out/i }).first().click()
   await expect(page).toHaveURL(/\/login(?:$|[?#])/)
 }
 
@@ -646,7 +646,7 @@ test.describe('@story-06 Personal Reader Tags & Canonical Content Warnings', () 
 
     // Searching for "Odyssey" while "Violence" is excluded still hides The Odyssey (filter composes with search)
     const searchInput = main
-      .locator('input[type="search"], input[name*="search" i], input[name="q" i], input[placeholder*="search" i], input[aria-label*="search" i]')
+      .locator('input[type="search"]:visible, input:not([type="hidden"])[name*="search" i], input:not([type="hidden"])[name="q" i], input:not([type="hidden"])[placeholder*="search" i], input:not([type="hidden"])[aria-label*="search" i]')
       .first()
     if ((await searchInput.count()) > 0 && (await searchInput.isVisible())) {
       await searchInput.fill('Odyssey')

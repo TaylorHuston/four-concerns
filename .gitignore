@@ -20,3 +20,5 @@ playwright-report/
 __pycache__/
 *.pyc
 .DS_Store
+
+SCRATCH.md
