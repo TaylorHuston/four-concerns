@@ -216,8 +216,8 @@ async function findReviewContainer(page, reviewText) {
   const count = await candidates.count()
   for (let i = count - 1; i >= 0; i -= 1) {
     const candidate = candidates.nth(i)
-    const flagBtn = candidate.getByRole('button', { name: /\bflag\b|report/i })
-    if ((await flagBtn.count()) === 1 && (await flagBtn.first().isVisible())) {
+    const flagBtn = candidate.locator('button:visible, summary:visible').filter({ hasText: /\bflag\b|report/i })
+    if ((await flagBtn.count()) >= 1 && (await flagBtn.first().isVisible())) {
       return { container: candidate, flagBtn: flagBtn.first() }
     }
   }
@@ -260,8 +260,11 @@ async function submitFlagForReview(page, reviewText, reasonText) {
   if (isSubmitInsideFlagForm) {
     scope = found.flagBtn.locator('xpath=ancestor::form[1]')
   } else {
-    await found.flagBtn.click()
-    await page.waitForTimeout(250)
+    const alreadyOpenInput = await findReasonInputIn(found.container)
+    if (!alreadyOpenInput) {
+      await found.flagBtn.click()
+      await page.waitForTimeout(250)
+    }
     const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
     if (await dialog.isVisible().catch(() => false)) {
       scope = dialog
@@ -444,7 +447,7 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
       headers: { 'Content-Type': 'application/json' },
       data: capturedFlagReq.body,
     })
-    expect([400, 403], 'Expected server to reject self-flagging with 400 or 403').toContain(selfFlagRes.status())
+    expect([400, 403, 409], 'Expected server to reject self-flagging with 400, 403, or 409').toContain(selfFlagRes.status())
     await signOut(page)
 
     // Librarian opens /moderation, sees book link + review + reason, and dismisses the flag
@@ -493,7 +496,7 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
     // Verify public average is 3.00 (2 ratings) before moderation
     const main = page.getByRole('main')
     await page.reload()
-    await expect(main).toContainText(/3\.00?(?!\d)/)
+    await expect(main).toContainText(/(?<!\d)3(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|3\.00?(?!\d)/i)
     await expect(main).toContainText(/(?<!\d)2\s*ratings?|\(2\)/i)
 
     // Capture reader2's current-year finished count on /my-library before moderation
@@ -576,14 +579,14 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
     await page.goto(`/books/${bookB.isbn13}`)
     await expect(main).not.toContainText(offendingText)
     await expect(main).toContainText('Reader A glowing review.')
-    await expect(main).toContainText(/5\.00?(?!\d)/)
+    await expect(main).toContainText(/(?<!\d)5(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|5\.00?(?!\d)/i)
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
-    await expect(main).not.toContainText(/(?<!\d)3\.00?(?!\d)/)
+    await expect(main).not.toContainText(/(?<!\d)3(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|(?<!\d)3\.00?(?!\d)/i)
     await expect(main).not.toContainText(/(?<!\d)2\s*ratings?|\(2\)/i)
 
     await page.goto(`/catalog?q=${bookB.isbn13}`)
     await expect(main).toContainText(bookB.title)
-    await expect(main).toContainText(/5\.00?(?!\d)/)
+    await expect(main).toContainText(/(?<!\d)5(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|5\.00?(?!\d)/i)
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
 
     // Direct server replay of librarian hide mutation as reader1 must return 403

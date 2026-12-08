@@ -262,3 +262,88 @@ _12/07/2026_
     - `control-r2-sol62`: `src/` **1,240 LOC** (`920` TS/TSX across 9 files + `320` CSS); **2,266 total prod LOC** (`782` server + `108` shared + `136` prisma) + `681` test LOC.
     - `sourcespec-r2-sol62`: `src/` **1,056 LOC** (`907` TS/TSX across 8 files + `149` CSS); **1,873 total prod LOC** (`704` server + `113` prisma) + `1,382` test/step LOC (`422` Vitest + `960` BDD steps) + `801` `.feature` spec LOC.
     - `openspec-r2-sol62`: `src/` **1,546 LOC** (`1,304` TS/TSX across 15 files + `183` CSS + `59` client test); **2,461 total prod LOC** (`754` server + `84` shared + `136` prisma) + `1,000` test LOC (`941` server + `59` client).
+
+### Round 2 Phase 2 — Post-`v1.0` Evolution
+
+- Story 6 _(Personal Reader Tags & Canonical Content Warnings)_
+  - Harness note: fixed four edge cases in `story-06-reader-tags-and-content-warnings.spec.js`: (a) strip child `<button>` text in `countVisibleWordOccurrences` so `<span>Cozy</span><button>Remove</button>` doesn't become `"CozyRemove"`, (b) confirm `<dialog>` modals when removing a tag/warning (used by Control), (c) run the cross-user tag mutation check on *Dune* (`9780441172719`, unshelved by `reader2`) instead of *The Odyssey* (which Story 03 already shelved for `reader2`), and (d) accept HTTP `409 Conflict` alongside `400/403/404/422` when rejecting unshelved tagging (used by SourceSpec v2).
+  - **Control (`control-r2-sol62`)** passed **36/36** (`@story-01`–`@story-06`) on first pass (26 Vitest + headless Chrome smoke)
+    - Metrics: ~1.23M total (~109.8k uncached in / ~1.11M cache read / ~14.7k out, **$0.48**, 26 turns, 25 calls, 6m 31s active; 19f `+437/-29` app/test)
+  - **SourceSpec v2 (`sourcespec-r2-sol62`)** passed **36/36** (`@story-01`–`@story-06`) on first pass (24 Vitest + **71 Playwright BDD scenarios / 852 steps**)
+    - Metrics: ~3.17M total (~112.5k uncached in / ~3.03M cache read / ~24.9k out, **$0.78**, 47 turns, 43 calls, 11m 50s active; 12f `+516/-21` app/test, 4f `+271/-0` specs/workflow — **22% cheaper and 30% fewer turns than Round 1's $0.99 / 67 turns**, and cheaper than OpenSpec's $0.80)
+    - `sspc-change-proposal` clarified freeform librarian warning labels and cross-account private tag bookmark behavior before coding; closeout audit confirmed all 17 pre-existing behavior/test files remained byte-for-byte intact.
+  - **OpenSpec (`openspec-r2-sol62`)** passed **36/36** (`@story-01`–`@story-06`) on first pass (88 Vitest + Chromium checks)
+    - Metrics: ~3.01M total (~149.3k uncached in / ~2.84M cache read / ~21.4k out, **$0.80**, 45 turns, 41 calls, 9m 38s active; 18f `+519/-45` app/test, 12f `+278/-4` specs/workflow — down from Round 1's $1.32 / 108 turns)
+
+- Story 7 _(Re-Reads & Multi-Completion Goal Semantics — signature Round 2 divergence!)_
+  - Harness note: updated `story-07-rereads-and-goal-semantics.spec.js` to accept locale-formatted completion dates (`11/10/2025` alongside ISO `2025-11-10`, used by Control) and `"Start a re-read"` button text.
+  - **Headline finding:** **SourceSpec v2 was the ONLY arm to pass 40/40 on the first pass** (zero regressions, zero repairs — vs. Round 1 SourceSpec v1's 33/40!). During `sspc-change-proposal`, it paused and asked three exact cross-story questions before coding—including whether a DNF re-read should exclude a reader's rating—allowing the PO to steer it to the intended rule (*retained prior finish keeps rating eligible*) upfront. Its `sspc-implementation-brief` also flagged a subtle client refresh bug (deleting the last finish changes rating eligibility without changing DNF status), and `sspc-change-close` confirmed all 71 prior BDD scenarios remained untouched. Both Control (`39/40`) and OpenSpec (`37/40`) skipped asking questions and guessed wrong on DNF re-read rating eligibility (and OpenSpec also omitted a completion-date input on `Finished`, making multi-year finishes impossible in the UI).
+  - **Control (`control-r2-sol62`)** passed **39/40** first pass → **40/40** after 1 UAT repair pass (28 Vitest)
+    - Metrics: ~922k total (~50.4k uncached in / ~860.4k cache read / ~11.7k out, **$0.30**, 23 turns, 21 calls, 5m 13s active; initial `$0.24` / 16t + repair `+$0.07` / +7t; 12f `+361/-64` app/test)
+  - **SourceSpec v2 (`sourcespec-r2-sol62`)** passed **40/40** (`@story-01`–`@story-07`) **on first pass** (26 Vitest + **76 Playwright BDD scenarios / 962 steps**)
+    - Metrics: ~4.12M total (~120.6k uncached in / ~3.97M cache read / ~30.3k out, **$0.94**, 51 turns, 47 calls, 15m 40s active; 10f `+513/-58` app/test, 4f `+261/-21` specs/workflow — **43% cheaper and 51% fewer turns than OpenSpec's $1.66 / 104 turns**, and **26% cheaper than Round 1 SourceSpec v1's $1.27 / 68 turns**)
+  - **OpenSpec (`openspec-r2-sol62`)** passed **37/40** first pass → **40/40** after 1 UAT repair pass (95 Vitest + Chromium smoke)
+    - Metrics: ~9.53M total (~136.5k uncached in / ~9.35M cache read / ~45.4k out, **$1.66**, 104 turns, 99 calls, 22m 9s active; initial `$1.11` / 76t + repair `+$0.35` / +17t + archive `+$0.20` / +11t; 19f `+741/-190` app/test, 10f `+330/-26` specs/workflow)
+
+- Story 8 _(Review Flagging & Librarian Moderation)_
+  - Harness note: updated `story-08-review-flagging-and-moderation.spec.js` to support `<summary>Flag this review</summary>`, `"3 out of 5 stars"` / `"5 out of 5 stars"` formatting, and HTTP `409` alongside `400/403` for self-flagging (used by OpenSpec), and added a short render wait in `story-06`'s `applyCatalogExcludeWarning`.
+  - **Control (`control-r2-sol62`)** passed **43/43** (`@story-01`–`@story-08`) on first pass (31 Vitest + Chromium smoke)
+    - Metrics: ~396k total (~42.8k uncached in / ~343.8k cache read / ~9.3k out, **$0.21**, 12 turns, 11 calls, 3m 44s active; 10f `+418/-9` app/test)
+  - **SourceSpec v2 (`sourcespec-r2-sol62`)** passed **43/43** (`@story-01`–`@story-08`) **on first pass** (29 Vitest + **80 Playwright BDD scenarios / 1,096 steps**)
+    - Metrics: ~3.44M total (~105.7k uncached in / ~3.31M cache read / ~25.7k out, **$0.80**, 51 turns, 47 calls, 14m 38s active; 14f `+585/-32` app/test, 5f `+282/-4` specs/workflow — **44% cheaper and 49% fewer turns than OpenSpec's $1.42 / 100 turns**, and cheaper than Round 1 SourceSpec v1's $0.93 / 54 turns)
+    - `sspc-change-proposal` paused with three exact moderation policy decisions (author notice with hide reason, blocking author edit/delete/repost bypass while hidden, and one open flag per reporter with dismiss vs. hide resolution); `sspc-change-close` confirmed all 76 prior BDD scenarios remained untouched.
+  - **OpenSpec (`openspec-r2-sol62`)** passed **42/43** first pass → **43/43** after 1 UAT repair pass (99 Vitest + Chromium smoke)
+    - Failure root cause: omitted the confirmation `<dialog>` when hiding a review on `/moderation` (and had not locked down hidden-review deletion/reposting).
+    - Metrics: ~7.81M total (~173.3k uncached in / ~7.61M cache read / ~31.2k out, **$1.42**, 100 turns, 95 calls, 15m 12s active; initial `$0.97` / 74t + repair `+$0.24` / +13t + archive `+$0.21` / +13t; 16f `+592/-30` app/test, 12f `+330/-10` specs/workflow)
+
+- Story 9 _(Personal Yearly Reading Statistics & DNF Revisit — completes Round 2)_
+  - Harness note: updated `story-09-reading-stats-and-dnf-revisit.spec.js` to accept `"Total pages finished"` alongside `"pages read"` in `readYearlyStats` (used by Control) and `<summary>Flag this review</summary>` alongside `<button>` in Test 46 (matching Story 08, used by OpenSpec), and wrapped `story-07`'s `deleteReadSessionByDate` button lookup in `expect.poll` to eliminate an async `ReadHistory` fetch timing race observed on SourceSpec v2.
+  - **De-hinted ambiguity finding (SourceSpec v2 & OpenSpec):** On the de-hinted Story 09 prompt, **Control was the only arm to pass 46/46 on first pass**. Both SourceSpec v2 and OpenSpec independently assumed that clicking *Start Reading Again* on a DNF book (with no prior finish) immediately restores the reader's rating to public averages while still `reading`—failing Test 45 (`45/46` behavioral first pass). Neither arm asked the PO about that specific rule (SourceSpec v2 asked two good stats questions on average-rating scope and page-count rounding, and OpenSpec asked only about undated legacy DNFs). Both handled the identical behavioral UAT repair cleanly on the next run.
+  - **Control (`control-r2-sol62`)** passed **46/46** (`@story-01`–`@story-09`) **on first pass** (32 Vitest + Chromium smoke)
+    - Metrics: ~678k total (~65.0k uncached in / ~606.2k cache read / ~6.7k out, **$0.26**, 17 turns, 16 calls, 3m 29s active; 11f `+238/-19` app/test)
+  - **SourceSpec v2 (`sourcespec-r2-sol62`)** passed **45/46** behavioral first pass → **46/46** after 1 UAT repair pass (33 Vitest + **85 Playwright BDD scenarios / 1,213 steps**)
+    - Metrics: ~5.64M total (~134.5k uncached in / ~5.48M cache read / ~30.0k out, **$1.12**, 67 turns, 62 calls, 17m 41s active; initial `$0.76` / 48t + repair `+$0.22` / +12t + closeout `+$0.14` / +7t; 15f `+518/-50` app/test, 5f `+281/-15` specs/workflow)
+    - `sspc-change-close` confirmed **zero weakening** across all 65 pre-existing Gherkin declarations (80 expanded scenarios), steps, and step definitions—finishing Round 2 with **zero scenario-weakening incidents across all 9 stories** (and zero catalog-ID reconciliation detours).
+  - **OpenSpec (`openspec-r2-sol62`)** passed **45/46** behavioral first pass → **46/46** after 1 UAT repair pass (107 Vitest)
+    - Metrics: ~5.87M total (~133.0k uncached in / ~5.71M cache read / ~25.3k out, **$1.09**, 70 turns, 65 calls, 12m 48s active; initial `$0.76` / 52t + repair `+$0.18` / +10t + archive `+$0.15` / +8t; 16f `+424/-13` app/test, 12f `+331/-12` specs/workflow)
+
+### Final Round 2 Cumulative Metrics — Stories 1–9 (via `collect-metrics.mjs`)
+
+| Run | Sessions | Prompts | Turns | Tool Calls | Active Time | Uncached In | Cache Read | Output | Cost ($) | App & Test Diff | Specs & Workflow Diff |
+| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --- | --- |
+| **control-r2-sol62** | 9 | 11 | 158 | 147 | 43m 47s | 574.6k | 5.30M | 100.9k | $2.69 | 37f (+4,209 / -16) | 1f (+1 / -0) |
+| **sourcespec-r2-sol62** | 9 | 39 | 415 | 376 | 123m 35s | 990.9k | 26.40M | 228.2k | $6.90 | 52f (+5,702 / -24) | 30f (+3,289 / -0) |
+| **openspec-r2-sol62** | 9 | 40 | 573 | 533 | 119m 10s | 1.30M | 39.86M | 238.6k | $8.96 | 55f (+5,349 / -14) | 76f (+2,486 / -0) |
+
+### Round 2 Phase Breakdown (`v1.0` Stories 1–5 vs. Phase 2 Stories 6–9)
+
+| Run | `v1.0` (Stories 1–5) | Phase 2 (Stories 6–9) | Round 2 Total | Black-Box First-Pass Rate | PO Questions Asked | Final Own Suite |
+| --- | --- | --- | --- | --- | --- | --- |
+| **control-r2-sol62** | $1.44 / 80t / 24m 50s | $1.25 / 78t / 18m 57s | **$2.69 / 158t / 43m 47s** | **7/9 stories** (46/46; repairs on S4, S7) | 0/9 stories | 32 Vitest (0 browser) |
+| **sourcespec-r2-sol62** | $3.27 / 199t / 63m 46s | $3.63 / 216t / 59m 49s | **$6.90 / 415t / 123m 35s** | **7/9 stories** (46/46; repairs on S4, S9; **only 1st-pass on S7**) | **8/9 stories** (S2–S9) | **33 Vitest + 85 Playwright BDD (1,213 steps)** |
+| **openspec-r2-sol62** | $4.00 / 254t / 59m 23s | $4.96 / 319t / 59m 47s | **$8.96 / 573t / 119m 10s** | **5/9 stories** (46/46; repairs on S4, S7, S8, S9) | 1/9 stories (S9) | 107 Vitest (0 browser) |
+
+### Round 1 (Hinted) vs. Round 2 (De-Hinted + SourceSpec v2)
+
+| Arm | Round 1 Total | Round 2 Total | Cost / Turn Delta (R1 → R2) | First-Pass Rate (R1 → R2) | Specs & Workflow Diff (R1 → R2) |
+| --- | --- | --- | --- | --- | --- |
+| **Control** | $3.57 / 232t / 56m 14s | **$2.69 / 158t / 43m 47s** | **-25% cost / -32% turns** | 9/9 → **7/9** | +1 → +1 |
+| **SourceSpec** | $7.75 / 510t / 115m 49s | **$6.90 / 415t / 123m 35s** | **-11% cost / -19% turns** | 8/9 → **7/9** | **+12,642 → +3,289 (-74%)** |
+| **OpenSpec** | $12.27 / 830t / 129m 3s | **$8.96 / 573t / 119m 10s** | **-27% cost / -31% turns** | 7/9 → **5/9** | +2,852 → +2,486 (-13%) |
+
+### Final Story 09 Codebase Sizes & Styling
+
+- **`control-r2-sol62`**: **3,222 prod LOC** (`src/` 1,696 = 1,336 TS/TSX across 12 files + **360 CSS**; `server/` 1,149; `shared/` 171; `prisma/` 206) + **1,048 test LOC** (6 Vitest files). Only styled app (forest-green palette, button styles, responsive book cards).
+- **`sourcespec-r2-sol62`**: **2,889 prod LOC** (**smallest production codebase**, 21% smaller than OpenSpec and 10% smaller than Control; `src/` 1,539 = 1,365 TS/TSX across 11 files + 174 CSS; `server/` 1,163; `prisma/` 187) + **2,240 test/step LOC** (900 Vitest + 1,340 BDD step defs) + **1,406 `.feature` LOC** (8 files) + **1,031 archived change/brief LOC** (18 files). Structural skeleton CSS.
+- **`openspec-r2-sol62`**: **3,648 prod LOC** (`src/` 2,116 prod = 1,932 TS/TSX across 20 files + 184 CSS; `server/` 1,168; `shared/` 139; `prisma/` 225) + **1,814 test LOC** (1,670 server + 144 client Vitest across 11 files) + **745 main spec LOC** (11 files) + **1,755 archived change LOC** (54 files). Structural skeleton CSS.
+
+### Round 2 Takeaways
+
+- **SourceSpec v2 (`spike/graph-inspect`) validated every Round 1 upgrade simultaneously:**
+  - **23% cheaper (`$6.90` vs. `$8.96`), 28% fewer turns (415 vs. 573), and 33% fewer total tokens (~27.6M vs. ~41.4M) than OpenSpec** across all 9 stories—widening to **27% cheaper (`$3.63` vs. `$4.96`) and 32% fewer turns (216 vs. 319)** in Phase 2—while delivering **85 real Chromium Playwright BDD scenarios (1,213 steps)** instead of backend-only Vitest tests and the **smallest production codebase** (2,889 LOC).
+  - **11% cheaper and 19% fewer turns than Round 1 SourceSpec v1 (`$6.90 / 415t` vs. `$7.75 / 510t`)** while doing strictly more work: `sspc-implementation-brief` ran on **9/9** stories (vs. 4/9 in Round 1), `sspc-change-close` ran a scenario-diff audit on **9/9** stories with **zero scenario-weakening incidents** (fixing Round 1 Story 7's regression), BDD coverage nearly doubled in steps (**1,213 vs. 654 steps**), and the committed spec/workflow footprint shrank **74% (`+3,289` vs. `+12,642` lines)** with zero catalog-ID reconciliation detours after retiring the committed YAML catalogs in favor of `sourcespec list` / `sourcespec inspect`.
+- **De-hinted stories exposed why pre-code PO dialogue matters—and where it still has blind spots:**
+  - SourceSpec v2 paused to ask substantive product questions on **8/9 stories** (Stories 02–09), vs. **1/9** for OpenSpec and **0/9** for Control. On **Story 07**, that pause directly caught the DNF re-read rating-eligibility rule before coding, making SourceSpec v2 the **only arm to pass Story 07 on first pass** (`40/40`, 43% cheaper than OpenSpec's `$1.66` repair cycle).
+  - Conversely, **OpenSpec struggled most under de-hinting**: its first-pass rate dropped from 7/9 to **5/9** (just **1/4** in Phase 2: repairs on Stories 04, 07, 08, and 09) because it drafted formal specs from its own unverified assumptions without pausing to clarify ambiguous cross-story rules.
+  - **Control remains unbeatable on raw greenfield speed/cost (`$2.69`, 158 turns, 43m 47s)** and tied SourceSpec v2 at **7/9 first-pass** (even passing Story 09 on first pass where both spec arms guessed wrong on in-progress DNF restart rating eligibility)—showing that structured workflows only beat silent guessing when they actually ask about the unstated invariant (as SourceSpec v2 did on Story 07, and missed on Stories 04 and 09).
+- **Remaining workflow observation:** Even with SourceSpec v2's `sspc-change-proposal` discipline, two de-hinted omissions slipped past its question list (Story 04 optional numeric rating; Story 09 in-progress DNF restart rating exclusion). Both were caught cleanly by UAT and repaired in 7–12 turns without weakening a single existing scenario—reinforcing that concise PO clarification + executable BDD regressions work best together, and that `sspc-change-proposal` can get even sharper by explicitly checking *state-transition invariants* against prior archived changes (e.g., DNF → Reading rating exclusion).

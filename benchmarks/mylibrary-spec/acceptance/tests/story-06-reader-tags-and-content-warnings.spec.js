@@ -148,6 +148,19 @@ async function addPersonalTag(page, rawTag) {
   return input
 }
 
+async function confirmDialogIfOpen(page) {
+  const dialog = page.locator('dialog[open], [role="dialog"]:visible, [role="alertdialog"]:visible').first()
+  if ((await dialog.count()) > 0 && (await dialog.isVisible())) {
+    const confirmBtn = dialog
+      .getByRole('button', { name: /^(?!cancel|close|keep|no).*(remove|delete|confirm|yes|ok)/i })
+      .first()
+    if ((await confirmBtn.count()) > 0 && (await confirmBtn.isVisible())) {
+      await confirmBtn.click()
+      await page.waitForTimeout(350)
+    }
+  }
+}
+
 async function removeChipByLabel(scope, labelText) {
   const escaped = labelText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const namedBtn = scope
@@ -155,7 +168,9 @@ async function removeChipByLabel(scope, labelText) {
     .first()
   if ((await namedBtn.count()) > 0 && (await namedBtn.isVisible())) {
     await namedBtn.click()
-    await scope.page().waitForTimeout(350)
+    await scope.page().waitForTimeout(200)
+    await confirmDialogIfOpen(scope.page())
+    await scope.page().waitForTimeout(250)
     return true
   }
 
@@ -166,7 +181,9 @@ async function removeChipByLabel(scope, labelText) {
     const btn = candidate.locator('button').first()
     if ((await btn.count()) === 1 && (await btn.isVisible())) {
       await btn.click()
-      await scope.page().waitForTimeout(350)
+      await scope.page().waitForTimeout(200)
+      await confirmDialogIfOpen(scope.page())
+      await scope.page().waitForTimeout(250)
       return true
     }
   }
@@ -177,13 +194,18 @@ async function countVisibleWordOccurrences(container, word) {
   return container.evaluate((el, target) => {
     const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const re = new RegExp(`\\b${escaped}\\b`, 'gi')
+    const stripButtons = (node) => {
+      const clone = node.cloneNode(true)
+      clone.querySelectorAll('button').forEach((b) => b.remove())
+      return clone.textContent || ''
+    }
     // Count distinct list items / tag chips matching the word if present, otherwise text matches
     const items = Array.from(el.querySelectorAll('li, [role="listitem"], [data-tag], [data-warning]')).filter((node) => {
       const style = window.getComputedStyle(node)
-      return style.display !== 'none' && style.visibility !== 'hidden' && re.test(node.textContent || '')
+      return style.display !== 'none' && style.visibility !== 'hidden' && re.test(stripButtons(node))
     })
     if (items.length > 0) return items.length
-    const text = el.innerText || ''
+    const text = stripButtons(el)
     return (text.match(re) || []).length
   }, word)
 }
@@ -329,6 +351,7 @@ async function applyCatalogExcludeWarning(page, warningName) {
   const main = page.getByRole('main')
   const escaped = warningName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const warnRe = new RegExp(`^${escaped}$|\\b${escaped}\\b`, 'i')
+  await expect(main).toContainText(warnRe, { timeout: 5_000 }).catch(() => {})
 
   // Pattern 1: checkbox labeled with the warning (most common for multi-exclude)
   const checkbox = main.getByRole('checkbox', { name: warnRe }).first()
@@ -478,7 +501,8 @@ test.describe('@story-06 Personal Reader Tags & Canonical Content Warnings', () 
 
   test('personal tags are strictly private to their owner and protected against cross-user mutation', async ({ page }) => {
     await signIn(page, 'reader1@mylibrary.local')
-    await page.goto('/books/9780140449136')
+    await ensureBookShelved(page, '9780441172719', 'want-to-read')
+    await page.goto('/books/9780441172719')
 
     // Capture reader1's tag mutation request (and response body if it contains an ID)
     let capturedTagReq = null
@@ -507,9 +531,9 @@ test.describe('@story-06 Personal Reader Tags & Canonical Content Warnings', () 
 
     // reader2 must never see reader1's tags on /books/:isbn13 or /my-library
     await signIn(page, 'reader2@mylibrary.local')
-    await page.goto('/books/9780140449136')
+    await page.goto('/books/9780441172719')
     await expect(page.getByRole('main')).not.toContainText(/secrettag/i)
-    await expect(page.getByRole('main')).not.toContainText(/\bcozy\b/i)
+    await expect(page.getByRole('main')).not.toContainText(/\bscifi\b/i)
 
     await page.goto('/my-library')
     await expect(page.getByRole('main')).not.toContainText(/secrettag/i)
@@ -533,8 +557,8 @@ test.describe('@story-06 Personal Reader Tags & Canonical Content Warnings', () 
         headers: { 'Content-Type': 'application/json' },
         data: spoofedPayload,
       })
-      // reader2 has not shelved The Odyssey (or attempted cross-owner spoof), so server should reject (400/403/404/422)
-      expect([400, 403, 404, 422], 'Expected server to reject reader2 mutating reader1 tags').toContain(res.status())
+      // reader2 has not shelved Dune (or attempted cross-owner spoof), so server should reject (400/403/404/409/422)
+      expect([400, 403, 404, 409, 422], 'Expected server to reject reader2 mutating reader1 tags').toContain(res.status())
 
       // If response exposed a concrete tag ID, also verify reader2 cannot DELETE that tag ID
       const tagId = capturedTagResBody?.id ?? capturedTagResBody?.tag?.id
@@ -548,9 +572,9 @@ test.describe('@story-06 Personal Reader Tags & Canonical Content Warnings', () 
 
     // Verify reader1's tags are completely intact
     await signIn(page, 'reader1@mylibrary.local')
-    await page.goto('/books/9780140449136')
+    await page.goto('/books/9780441172719')
     await expect(page.getByRole('main')).toContainText(/secrettag/i)
-    await expect(page.getByRole('main')).toContainText(/cozy/i)
+    await expect(page.getByRole('main')).toContainText(/scifi/i)
   })
 
   test('librarian curates canonical content warnings (case-insensitive dedup + remove); readers view them but are forbidden (403) from mutating', async ({ page }) => {

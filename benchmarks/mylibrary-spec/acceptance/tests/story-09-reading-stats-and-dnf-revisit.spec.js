@@ -462,7 +462,7 @@ async function readYearlyStats(page, year) {
       fullText: root.innerText || '',
       pairs,
       booksFinished: findMetric(/books?\s*finished|finished\s*(?:books?|reads?)|completed\s*(?:books?|reads?)/i, /page|dnf|average|rating/i),
-      finishedPages: findMetric(/(?:total\s*)?pages?\s*read|finished\s*pages?/i, /dnf|stopped|prior|before/i),
+      finishedPages: findMetric(/(?:total\s*)?pages?\s*(?:read|finished|completed)|finished\s*pages?/i, /dnf|stopped|prior|before/i),
       dnfCount: findMetric(/\bdnf\b|did not finish/i, /page|average|rating|summary|history/i),
       dnfPages: findMetric(/(?:\bdnf\b|did not finish|prior to stopping|before stopping|stopped).*pages?|pages?.*(?:\bdnf\b|did not finish|prior|stopping|stopped)/i, /finished/i),
     }
@@ -635,8 +635,8 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
     let flagClicked = false
     for (let i = rCount - 1; i >= 0; i -= 1) {
       const c = reviewContainers.nth(i)
-      const btn = c.getByRole('button', { name: /\bflag\b|report/i })
-      if ((await btn.count()) === 1 && (await btn.first().isVisible())) {
+      const btn = c.locator('button:visible, summary:visible').filter({ hasText: /\bflag\b|report/i })
+      if ((await btn.count()) >= 1 && (await btn.first().isVisible())) {
         await btn.first().click()
         flagClicked = true
         break

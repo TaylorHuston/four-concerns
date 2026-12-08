@@ -245,7 +245,7 @@ async function logReread(page, isbn13, statusKey, { finishedOn, pages = 120, per
 
   // Wait for either a "Start Re-Read" trigger button or an already-open dedicated re-read form
   const rereadTrigger = main
-    .getByRole('button', { name: /start re-?read|log re-?read|add re-?read|new re-?read|read again|log another read/i })
+    .getByRole('button', { name: /start (?:a )?re-?read|log (?:a )?re-?read|add (?:a )?re-?read|new re-?read|read again|log another read/i })
     .first()
   await expect
     .poll(async () => {
@@ -373,34 +373,48 @@ async function selectGoalYearAndSetTarget(page, year, targetValue) {
   }
 }
 
+function datePattern(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const mon = months[m - 1]
+  return new RegExp(`(?:${isoDate}|0?${m}/0?${d}/${y}|${mon}[a-z]*\\s+0?${d},?\\s+${y}|0?${d}\\s+${mon}[a-z]*\\s+${y})`, 'i')
+}
+
 async function deleteReadSessionByDate(page, isoDate) {
   const main = page.getByRole('main')
-  const escaped = isoDate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pat = datePattern(isoDate)
 
-  await expect(main).toContainText(isoDate)
+  await expect(main).toContainText(pat)
 
-  // First try a button whose accessible name directly mentions the date
-  const namedBtn = main
-    .getByRole('button', { name: new RegExp(`(?:delete|remove).*${escaped}|${escaped}.*(?:delete|remove)`, 'i') })
-    .first()
-  if ((await namedBtn.count()) > 0 && (await namedBtn.isVisible())) {
-    await namedBtn.click()
-  } else {
-    // Otherwise locate the tightest list/row container containing isoDate with a Delete/Remove button
-    const rows = main.locator('li, tr, article, div').filter({ hasText: new RegExp(escaped) })
-    const count = await rows.count()
-    let clicked = false
-    for (let i = count - 1; i >= 0; i -= 1) {
-      const row = rows.nth(i)
-      const btn = row.getByRole('button', { name: /delete|remove/i })
-      if ((await btn.count()) === 1 && (await btn.first().isVisible())) {
-        await btn.first().click()
-        clicked = true
-        break
-      }
-    }
-    expect(clicked, `Expected a Delete/Remove button for read session dated ${isoDate}`).toBe(true)
-  }
+  // First try a button whose accessible name directly mentions the date, polling briefly for async read history
+  let targetBtn = null
+  await expect
+    .poll(
+      async () => {
+        const namedBtn = main
+          .getByRole('button', { name: new RegExp(`(?:delete|remove).*${pat.source}|${pat.source}.*(?:delete|remove)`, 'i') })
+          .first()
+        if ((await namedBtn.count()) > 0 && (await namedBtn.isVisible())) {
+          targetBtn = namedBtn
+          return true
+        }
+        // Otherwise locate the tightest list/row container containing isoDate with a Delete/Remove button
+        const rows = main.locator('li, tr, article, div').filter({ hasText: pat })
+        const count = await rows.count()
+        for (let i = count - 1; i >= 0; i -= 1) {
+          const row = rows.nth(i)
+          const btn = row.getByRole('button', { name: /delete|remove/i })
+          if ((await btn.count()) === 1 && (await btn.first().isVisible())) {
+            targetBtn = btn.first()
+            return true
+          }
+        }
+        return false
+      },
+      { timeout: 5000, message: `Expected a Delete/Remove button for read session dated ${isoDate}` },
+    )
+    .toBe(true)
+  await targetBtn.click()
 
   // Handle optional confirmation dialog OR inline confirmation button
   await page.waitForTimeout(200)
@@ -500,13 +514,13 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     await finishInitialRead(page, '9780441478125', '2025-11-10')
     await page.reload()
     const main = page.getByRole('main')
-    await expect(main).toContainText('2025-11-10')
+    await expect(main).toContainText(datePattern('2025-11-10'))
 
     // 2. Log a completed re-read on 2026-03-15 -> both dates preserved in read history
     await logReread(page, '9780441478125', 'finished', { finishedOn: '2026-03-15' })
     await page.reload()
-    await expect(main).toContainText('2025-11-10')
-    await expect(main).toContainText('2026-03-15')
+    await expect(main).toContainText(datePattern('2025-11-10'))
+    await expect(main).toContainText(datePattern('2026-03-15'))
 
     // 3. /my-library shows The Left Hand of Darkness ONCE (no duplicate broken rows)
     // and counts 1 of 5 for 2026 and 1 of 3 for 2025
@@ -521,9 +535,9 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     // 4. Complete the same book a SECOND time in 2026 (2026-06-20) -> 2026 goal counts as 2 of 5
     await logReread(page, '9780441478125', 'finished', { finishedOn: '2026-06-20' })
     await page.reload()
-    await expect(main).toContainText('2025-11-10')
-    await expect(main).toContainText('2026-03-15')
-    await expect(main).toContainText('2026-06-20')
+    await expect(main).toContainText(datePattern('2025-11-10'))
+    await expect(main).toContainText(datePattern('2026-03-15'))
+    await expect(main).toContainText(datePattern('2026-06-20'))
 
     await selectGoalYearAndSetTarget(page, 2026, null)
     await expect(main).toContainText(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
@@ -532,9 +546,9 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     await page.goto('/books/9780441478125')
     await deleteReadSessionByDate(page, '2026-06-20')
     await page.reload()
-    await expect(main).toContainText('2025-11-10')
-    await expect(main).toContainText('2026-03-15')
-    await expect(main).not.toContainText('2026-06-20')
+    await expect(main).toContainText(datePattern('2025-11-10'))
+    await expect(main).toContainText(datePattern('2026-03-15'))
+    await expect(main).not.toContainText(datePattern('2026-06-20'))
 
     await selectGoalYearAndSetTarget(page, 2026, null)
     await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
@@ -567,8 +581,8 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     ).toBe(true)
 
     await page.reload()
-    await expect(main).toContainText('2025-11-10')
-    await expect(main).toContainText('2026-03-15')
+    await expect(main).toContainText(datePattern('2025-11-10'))
+    await expect(main).toContainText(datePattern('2026-03-15'))
 
     // Valid DNF re-read saves and appears in history, but does NOT increment 2026 goal (remains 1 of 5)
     await logReread(page, '9780441478125', 'dnf', {
@@ -578,8 +592,8 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     })
     await page.reload()
     await expect(main).toContainText('Paused third read for now')
-    await expect(main).toContainText('2025-11-10')
-    await expect(main).toContainText('2026-03-15')
+    await expect(main).toContainText(datePattern('2025-11-10'))
+    await expect(main).toContainText(datePattern('2026-03-15'))
 
     await selectGoalYearAndSetTarget(page, 2026, null)
     await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
@@ -609,8 +623,8 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     await page.goto('/books/9780441478125')
     await expect(main).toContainText(/(?<!\d)4\.50?(?!\d)/)
     await expect(main).not.toContainText('Paused third read for now')
-    await expect(main).not.toContainText('2025-11-10')
-    await expect(main).not.toContainText('2026-03-15')
+    await expect(main).not.toContainText(datePattern('2025-11-10'))
+    await expect(main).not.toContainText(datePattern('2026-03-15'))
   })
 
   test('book referenced by read sessions remains protected from librarian deletion (409)', async ({ page }) => {
