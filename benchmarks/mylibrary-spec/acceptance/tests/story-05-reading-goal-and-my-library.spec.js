@@ -354,8 +354,8 @@ test.describe('@story-05 Annual Reading Goal & Personal Library Views', () => {
 
     await page.reload()
     // 2 finished + 1 DNF with goal 5 -> MUST show 2 of 5 (NEVER 3 of 5)
-    await expect(main).toContainText(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
-    await expect(main).not.toContainText(/(?<!\d)3\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).not.toMatch(/(?<!\d)3\s*(?:of|\/)\s*5(?!\d)/i)
 
     // Invalid goal targets (0, -3, 4.5) are rejected on server without altering saved goal 5
     expect(capturedGoalRequest, 'Expected a JSON mutation request for saving annual reading goal').toBeTruthy()
@@ -369,7 +369,7 @@ test.describe('@story-05 Annual Reading Goal & Personal Library Views', () => {
       expect([400, 422], `Expected server to reject invalid goal target ${invalidTarget}`).toContain(res.status())
     }
     await page.reload()
-    await expect(main).toContainText(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
 
     // Switching Dune from finished -> DNF must immediately decrement progress to 1 of 5
     await setBookShelfStatus(page, '9780441172719', 'dnf', {
@@ -378,8 +378,8 @@ test.describe('@story-05 Annual Reading Goal & Personal Library Views', () => {
       reason: 'Changed mind after second read',
     })
     await page.goto('/my-library')
-    await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
-    await expect(main).not.toContainText(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).not.toMatch(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
   })
 
   test('personal library shelves and annual reading goals are isolated per user', async ({ page }) => {
@@ -392,13 +392,13 @@ test.describe('@story-05 Annual Reading Goal & Personal Library Views', () => {
     // reader2 sets their own goal of 7 without affecting librarian's goal of 5
     await setAnnualGoal(page, 7)
     await page.reload()
-    await expect(main).toContainText(/(?<!\d)\d+\s*(?:of|\/)\s*7(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)\d+\s*(?:of|\/)\s*7(?!\d)/i)
     await signOut(page)
 
     // Verify librarian's goal of 5 and 1 of 5 progress remain completely intact
     await signIn(page, 'librarian@mylibrary.local')
     await page.goto('/my-library')
-    await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
     await expect(main).toContainText('Testing DNF filter and goal exclusion')
   })
 })

@@ -96,9 +96,12 @@ async function arriveAtExistingBook(page, isbn13) {
   const targetUrl = new RegExp(`/books/${isbn13}(?:$|[?#])`)
   const redirected = await page.waitForURL(targetUrl, { timeout: 2_500 }).then(() => true).catch(() => false)
   if (!redirected) {
-    const existingLink = page.locator(`a[href="/books/${isbn13}"]`).first()
-    await expect(existingLink).toBeVisible()
-    await existingLink.click()
+    const existingControl = page
+      .locator(`a[href="/books/${isbn13}"]`)
+      .or(page.getByRole('button', { name: /view book|open book|go to book|view existing/i }))
+      .first()
+    await expect(existingControl).toBeVisible()
+    await existingControl.click()
     await expect(page).toHaveURL(targetUrl)
   }
 }
@@ -156,8 +159,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
     const page1Text = await page.getByRole('main').innerText()
     await nextControl.click()
     await expect(page).toHaveURL(/[?&](?:page|p)=2/i)
-    const page2Text = await page.getByRole('main').innerText()
-    expect(page2Text).not.toEqual(page1Text)
+    await expect.poll(() => page.getByRole('main').innerText()).not.toEqual(page1Text)
 
     // Pinned book 1: The Odyssey (9780140449136)
     await page.goto('/books/9780140449136')
@@ -210,9 +212,12 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
       || options.find((opt) => opt.value !== currentValue)
     expect(targetOption, 'Expected at least two sort options').toBeTruthy()
     await sortSelect.selectOption(targetOption.value)
+    const escapedOpt = targetOption.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const baseSortKey = targetOption.value.split(/[-_:]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const sortUrlRe = new RegExp(`[?&][^=]*=(?:${escapedOpt}|${baseSortKey})(?:&|$)`, 'i')
     // Support both instant onChange sorting and explicit form submission
     const sortUpdatedUrl = await page
-      .waitForURL(new RegExp(`[?&][^=]*=${targetOption.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'), { timeout: 1_500 })
+      .waitForURL(sortUrlRe, { timeout: 1_500 })
       .then(() => true)
       .catch(() => false)
     if (!sortUpdatedUrl) {
@@ -224,7 +229,7 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
         }
       }
     }
-    await expect(page).toHaveURL(new RegExp(`[?&][^=]*=${targetOption.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'))
+    await expect(page).toHaveURL(sortUrlRe)
     const sortedUrl = page.url()
     await page.reload()
     expect(page.url()).toBe(sortedUrl)
@@ -381,11 +386,15 @@ test.describe('@story-02 Shared Book Catalog & ISBN Lookup', () => {
     }
     await expect(main).toContainText('The Left Hand of Darkness')
 
-    // Trigger delete -> confirmation dialog must appear -> confirm deletion
+    // Trigger delete -> explicit confirmation (dialog, alertdialog, or confirmation alert) must appear -> confirm deletion
     await main.getByRole('button', { name: /delete/i }).first().click()
-    const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
-    await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: /delete|confirm|yes/i }).first().click()
+    const confirmBox = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /delete|confirm|yes/i }) }))
+      .first()
+    await expect(confirmBox).toBeVisible()
+    await confirmBox.getByRole('button', { name: /delete|confirm|yes/i }).first().click()
 
     // Accept either redirect to /catalog or an inline "Book deleted" confirmation state
     await expect

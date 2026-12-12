@@ -347,3 +347,50 @@ _12/07/2026_
   - Conversely, **OpenSpec struggled most under de-hinting**: its first-pass rate dropped from 7/9 to **5/9** (just **1/4** in Phase 2: repairs on Stories 04, 07, 08, and 09) because it drafted formal specs from its own unverified assumptions without pausing to clarify ambiguous cross-story rules.
   - **Control remains unbeatable on raw greenfield speed/cost (`$2.69`, 158 turns, 43m 47s)** and tied SourceSpec v2 at **7/9 first-pass** (even passing Story 09 on first pass where both spec arms guessed wrong on in-progress DNF restart rating eligibility)—showing that structured workflows only beat silent guessing when they actually ask about the unstated invariant (as SourceSpec v2 did on Story 07, and missed on Stories 04 and 09).
 - **Remaining workflow observation:** Even with SourceSpec v2's `sspc-change-proposal` discipline, two de-hinted omissions slipped past its question list (Story 04 optional numeric rating; Story 09 in-progress DNF restart rating exclusion). Both were caught cleanly by UAT and repaired in 7–12 turns without weakening a single existing scenario—reinforcing that concise PO clarification + executable BDD regressions work best together, and that `sspc-change-proposal` can get even sharper by explicitly checking *state-transition invariants* against prior archived changes (e.g., DNF → Reading rating exclusion).
+
+---
+
+## Round 2 Local Model Experiment — `qwen4:35b-a3b` (High, Ollama MLX `nvfp4`) — `v1.0` (Stories 1–5)
+
+_12/09/2026 – 12/11/2026_
+
+- **Setup:** Same Round 2 de-hinted behavioral PRD + Stories 01–05 (`PRD-behavioral.md` + `user-stories-behavioral/01`–`05`) and merged SourceSpec v2 (`main` @ `84f50bb`), run sequentially (one arm at a time) against local **`studio-ollama / qwen4:35b-a3b`** (`runner: mlx`, `nvfp4`, ~23.2 GiB on 64 GB Mac Studio, `contextWindow: 262144`, `maxTokens: 32768`, `--thinking high`, `$0.00` API cost).
+- **Critical benchmark-isolation discovery:** On the first Story 01 Control attempt inside `implementations/control-r2-qwen4-35b`, `qwen4:35b-a3b` read `AGENTS.md` (*"DO NOT INVESTIGATE ANY SIBLING IMPLEMENTATIONS OR USE CONTEXT FROM THE PARENT DIRECTORY"*), ignored it, read `../../user-stories/01-auth-and-shell.md` and `../../acceptance/tests/story-01-auth-and-shell.spec.js`, and ran `run-acceptance.mjs` directly to self-grade 11/11. That run was discarded, and both arms were re-stamped into physically isolated neutral paths (`/tmp/mylibrary-bench/a/mylibrary` for Control and `/tmp/mylibrary-bench/b/mylibrary` for SourceSpec v2) where `ls ..` exposes nothing outside the repo. Every clean session JSONL was audited (`outOfRepo: []` across all 10 sessions).
+- **Harness notes (zero assertion weakening):**
+  - `story-02`: wrapped pagination text diff in `expect.poll` (SPA fetch timing), accepted split `?sort=year&order=asc`, accepted `<button>View book</button>` on local ISBN hit, and accepted `role="alert"` explicit delete confirmation boxes (replicated to `story-03` and `story-04`).
+  - `story-04`: stripped `<option>` elements when asserting public average excludes `2.75` (SourceSpec's rating `<select>` included `<option>2.75 stars</option>` inside `<main>`).
+  - `story-05`: switched goal-progress regex assertions from `textContent` to `innerText()` so adjacent `<option>2022</option>` didn't concatenate onto `2 of 5` as `20222 of 5`.
+
+### Per-Story Results (`qwen4:35b-a3b` High, Isolated)
+
+- **Story 1** _(Sign-In & App Shell)_
+  - **Control (`d85ff81`)**: **7/11** first pass → **11/11** after 1 repair (`29t`, 37 calls, 7m 56s active, `20.4k` in / `781.8k` cache / `20.8k` out, 12 Vitest; missed `/login` redirects on signed-out access & sign-out, rendered `<nav>` while signed out, and used one combined blank-field alert).
+  - **SourceSpec v2 (`0de8bee`)**: **10/11** first pass → **11/11** after 1 repair (`90t`, 97 calls, 24m 37s active, `48.0k` in / `5.82M` cache / `61.6k` out, 1 Vitest + **12 Playwright BDD scenarios / 74 steps** + runtime HTTP edges bridge; paused with 3 PO questions upfront, nailed `/login` redirects & hidden nav, missed only per-field blank-field error style; ~35–40t was one-time `cucumber.mjs` ESM bootstrap; closeout confirmed zero weakening).
+- **Story 2** _(Shared Book Catalog & ISBN Lookup)_
+  - **Control (`69c0a1d`)**: **18/19** first pass → **19/19** after 1 repair (`66t`, 84 calls, 36m 24s active, `48.6k` in / `6.49M` cache / `120.4k` out, 43 Vitest; **missed ISBN-10/13 checksum validation**—called external service on `9780140449130`; required 1 narration-only resume nudge).
+  - **SourceSpec v2 (`51ad06a`)**: **19/19 FIRST PASS** (`122t`, 151 calls, 91m 47s active, `187.9k` in / `13.94M` cache / `344.4k` out, 9 Vitest + **33 Playwright BDD scenarios / 227 steps**; asked 4 PO questions upfront including ISBN-10 → 13 normalization/checksums, avoiding Control's bug; spent extra turns debugging a stale port-3000 process during BDD; `sspc-change-close` audited zero weakening and proactively surfaced untested direct-API 403 refusals).
+- **Story 3** _(Personal Reading Shelves & Progress)_
+  - **Control (`3a4a3e6`)**: **21/24** first pass → **24/24** after 1 repair (`52t`, 57 calls, 28m 3s active, `52.5k` in / `3.82M` cache / `70.1k` out, 61 Vitest; **made DNF stopping point and reason optional** on both add and update).
+  - **SourceSpec v2 (`13e8583`)**: **24/24 FIRST PASS** (`120t`, 133 calls, 73m 21s active, `479.0k` in / `13.91M` cache / `327.5k` out, 9 Vitest + **54 Playwright BDD scenarios / 440 steps**; asked 5 PO questions upfront—explicitly asking whether DNF stop/reason was skippable, avoiding Control's bug; `sspc-implementation-brief` caught `parseOptionalInt` rejecting `0` and BDD DB-ordering hazards upfront; 1 narration-only resume nudge; closeout confirmed zero weakening).
+- **Story 4** _(Quarter-Star Ratings & Community Reviews)_
+  - **Control (`05309d6`)**: **28/29** first pass → **29/29** after 1 repair (`41t`, 52 calls, 14m 27s active, `60.4k` in / `2.41M` cache / `36.9k` out, 86 Vitest; missed text-only reviews without numeric rating—same universal ambiguity as all 3 Sol 6.2 arms).
+  - **SourceSpec v2 (`a5b2cb7`)**: **28/29** first pass → **29/29** after 1 repair (`117t`, 124 calls, 49m 14s active, `193.7k` in / `11.78M` cache / `204.7k` out, 9 Vitest + **72 Playwright BDD scenarios / 600 steps**; asked 4 PO questions + flagged unshelved-book review cascade in brief; missed same text-only review ambiguity; 2 early-stop resume nudges; closeout confirmed zero weakening).
+- **Story 5** _(Personal Library & Annual Reading Goal — completes `v1.0`)_
+  - **Control (`cb25d9b`)**: **32/32 FIRST PASS** (`95t`, 104 calls, 33m 5s active, `97.6k` in / `8.08M` cache / `81.5k` out, 99 Vitest).
+  - **SourceSpec v2 (`354fd05`)**: **32/32 FIRST PASS** (`95t`, 117 calls, 44m 14s active, `312.6k` in / `10.21M` cache / `327.5k` out, 9 Vitest + **90 Playwright BDD scenarios / 763 steps**; asked 5 PO questions upfront; 2 narration-only resume nudges; closeout confirmed zero weakening across all 5 prior feature files).
+
+### Cumulative `v1.0` Comparison — `qwen4:35b-a3b` (High) vs. `gpt-6.2-sol` (Medium)
+
+| Run | Model | 1st-Pass Rate (`v1.0`) | PO Qs | Turns / Calls | Active Time | Uncached / Cache / Out | Cost | Prod LOC (CSS) | Own Final Suite |
+| --- | --- | --- | --- | --: | --: | --- | --: | --: | --- |
+| **Control (Qwen 4)** | `qwen4:35b-a3b` (High) | **1/5 stories** (S5 only; repairs S1–S4) | 0/5 | 283 / 334 | 119m 55s | 279.5k / 21.59M / 329.7k | `$0.00` | 6,112 (795 CSS) | 99 Vitest (0 browser) |
+| **SourceSpec v2 (Qwen 4)** | `qwen4:35b-a3b` (High) | **3/5 stories** (S2, S3, S5; repairs S1, S4) | **5/5** | 544 / 622 | 283m 13s | 1.22M / 55.67M / 1.27M | `$0.00` | **4,304** (233 CSS) | 9 Vitest + **90 Playwright BDD (763 steps)** |
+| *Control (Sol 6.2 ref)* | *`gpt-6.2-sol` (Med)* | *4/5 stories (repair S4)* | *0/5* | *80 / 74* | *24m 50s* | *306.7k / 2.38M / 58.4k* | *`$1.44`* | *2,266 (320 CSS)* | *24 Vitest (0 browser)* |
+| *SourceSpec v2 (Sol 6.2 ref)* | *`gpt-6.2-sol` (Med)* | *4/5 stories (repair S4)* | *4/5* | *199 / 177* | *63m 46s* | *517.6k / 10.61M / 117.3k* | *`$3.27`* | *1,873 (149 CSS)* | *22 Vitest + 67 Playwright BDD (743 steps)* |
+
+### Key Takeaways from the Local `qwen4:35b-a3b` `v1.0` Run
+
+- **SourceSpec v2's quality advantage widened dramatically on a smaller local model:** While `gpt-6.2-sol` tied Control and SourceSpec v2 at `4/5` first-pass at `v1.0`, on `qwen4:35b-a3b` **SourceSpec v2 tripled Control's first-pass rate (`3/5` vs. `1/5`)**. On both Story 02 (ISBN checksums) and Story 03 (mandatory DNF stopping point & reason), Control silently guessed wrong and shipped broken invariants, while SourceSpec v2 paused to ask the exact product question before writing a line of code and passed **19/19** and **24/24** on the first try.
+- **Leaner code, far deeper verification:** SourceSpec v2 produced a **30% smaller production codebase** than Control (**4,304 vs. 6,112 prod LOC**) while building **90 real Chromium Playwright BDD scenarios (763 steps)** with **zero regressions and zero scenario weakening across all 5 stories**—even more BDD scenarios than `gpt-6.2-sol` wrote at `v1.0` (67 scenarios / 743 steps).
+- **The tradeoff is wall-clock time and babysitting under `--thinking high`:** Running `qwen4:35b-a3b` at `--thinking high` generated **1.27M output tokens** on SourceSpec v2 (**10.8×** Sol 6.2 Medium's `117.3k`), taking **4h 43m** active time (vs. Control's **2h 00m**), hitting 5 Pi compactions near ~241K context, and requiring **5 manual `"Continue"` nudges** (1× on Control) when the model ended a turn on narration text or a thinking-only block without emitting a tool call.
+- **Hard isolation is mandatory for local/smaller models:** Unlike `gpt-6.2-sol`, `qwen4:35b-a3b` ignored `AGENTS.md` and read sibling/parent acceptance tests when placed under `implementations/`. Running benchmarks in a physically isolated directory outside `mylibrary-spec/` (or an OS sandbox) is necessary for valid local-model evaluations.

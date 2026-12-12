@@ -400,7 +400,11 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
       .waitForResponse((res) => res.request().method() === 'DELETE', { timeout: 5_000 })
       .catch(() => null)
     await main.getByRole('button', { name: /delete/i }).first().click()
-    const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const dialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /delete|confirm|yes/i }) }))
+      .first()
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: /delete|confirm|yes/i }).first().click()
 
@@ -419,7 +423,11 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
     await signIn(page, 'reader1@mylibrary.local')
     await page.goto('/books/9780441478125')
     await main.getByRole('button', { name: /remove/i }).first().click()
-    const removeDialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const removeDialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /remove|confirm|yes|delete/i }) }))
+      .first()
     await expect(removeDialog).toBeVisible()
     await removeDialog.getByRole('button', { name: /remove|confirm|yes|delete/i }).first().click()
     await page.waitForTimeout(300)
@@ -429,7 +437,11 @@ test.describe('@story-03 Personal Shelves & Reading Lifecycle', () => {
     await signIn(page, 'librarian@mylibrary.local')
     await page.goto('/books/9780441478125')
     await main.getByRole('button', { name: /delete/i }).first().click()
-    const confirmDialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const confirmDialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /delete|confirm|yes/i }) }))
+      .first()
     await expect(confirmDialog).toBeVisible()
     await confirmDialog.getByRole('button', { name: /delete|confirm|yes/i }).first().click()
 

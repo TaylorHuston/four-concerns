@@ -330,7 +330,11 @@ test.describe('@story-04 Quarter-Star Ratings & Community Reviews', () => {
       .first()
     await expect(deleteReviewBtn).toBeVisible()
     await deleteReviewBtn.click()
-    const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const dialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /delete|remove|confirm|yes/i }) }))
+      .first()
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: /delete|remove|confirm|yes/i }).first().click()
     await page.waitForTimeout(350)
@@ -424,20 +428,27 @@ test.describe('@story-04 Quarter-Star Ratings & Community Reviews', () => {
     await saveReview(page, { rating: '1', body: 'Personal DNF note.' })
     await page.reload()
 
+    const visibleMainText = () =>
+      main.evaluate((el) => {
+        const clone = el.cloneNode(true)
+        clone.querySelectorAll('option').forEach((o) => o.remove())
+        return clone.textContent || ''
+      })
+
     // Public average MUST stay 4.50 (1 rating), NOT 2.75!
-    await expect(main).toContainText(/(?<!\d)4\.50?(?!\d)/)
-    await expect(main).not.toContainText('2.75')
+    await expect.poll(visibleMainText).toMatch(/(?<!\d)4\.50?(?!\d)/)
+    await expect.poll(visibleMainText).not.toContain('2.75')
 
     // Switching reader2 from DNF -> finished must include 1.00 -> public average becomes 2.75
     await setShelfStatus(page, 'finished')
     await page.reload()
-    await expect(main).toContainText('2.75')
+    await expect.poll(visibleMainText).toContain('2.75')
 
     // Switching reader2 back from finished -> DNF must remove 1.00 -> public average returns to 4.50
     await setShelfStatus(page, 'dnf', { pages: 40, percent: 15, reason: 'Decided not to finish' })
     await page.reload()
-    await expect(main).toContainText(/(?<!\d)4\.50?(?!\d)/)
-    await expect(main).not.toContainText('2.75')
+    await expect.poll(visibleMainText).toMatch(/(?<!\d)4\.50?(?!\d)/)
+    await expect.poll(visibleMainText).not.toContain('2.75')
   })
 
   test('review ownership isolates reader1 and reader2 community reviews on the same book', async ({ page }) => {
