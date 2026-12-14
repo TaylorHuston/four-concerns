@@ -38,6 +38,13 @@ async function getInputMeta(locator) {
 async function ensureBookViaLookup(page, isbn13) {
   await page.goto(`/books/${isbn13}`)
   const main = page.getByRole('main')
+  await expect
+    .poll(async () => {
+      const text = await main.innerText().catch(() => '')
+      return text.trim().length > 0 && !/^loading\b/i.test(text.trim())
+    }, { timeout: 3_000 })
+    .toBe(true)
+    .catch(() => {})
   const alreadyExists = await main
     .innerText()
     .then((text) => text.includes(isbn13) && !/404|not found/i.test(text))
@@ -72,9 +79,12 @@ async function ensureBookViaLookup(page, isbn13) {
     .then(() => true)
     .catch(() => false)
   if (!onDetail) {
-    const existingLink = page.locator(`a[href="/books/${isbn13}"]`).first()
-    if ((await existingLink.count()) > 0 && (await existingLink.isVisible())) {
-      await existingLink.click()
+    const existingControl = page
+      .locator(`a[href="/books/${isbn13}"]`)
+      .or(page.getByRole('button', { name: /view book|open book|go to book|view existing/i }))
+      .first()
+    if ((await existingControl.count()) > 0 && (await existingControl.isVisible())) {
+      await existingControl.click()
     } else {
       await page.getByRole('button', { name: /^(?!close|cancel).*(save|create|add book|add to catalog|confirm)/i }).first().click()
     }
@@ -245,7 +255,7 @@ async function logReread(page, isbn13, statusKey, { finishedOn, pages = 120, per
 
   // Wait for either a "Start Re-Read" trigger button or an already-open dedicated re-read form
   const rereadTrigger = main
-    .getByRole('button', { name: /start (?:a )?re-?read|log (?:a )?re-?read|add (?:a )?re-?read|new re-?read|read again|log another read/i })
+    .getByRole('button', { name: /start (?:a )?re-?read|log (?:a )?re-?read|add (?:a )?re-?read|new re-?read|read (?:this book )?again|log another read/i })
     .first()
   await expect
     .poll(async () => {
@@ -356,7 +366,7 @@ async function selectGoalYearAndSetTarget(page, year, targetValue) {
       const input = candidates.nth(i)
       if (!(await input.isVisible())) continue
       const meta = await getInputMeta(input)
-      if (/target|goal|books/i.test(meta) && !/year|search|tag/i.test(meta)) {
+      if (/target|goal|books|reads/i.test(meta) && !/year|search|tag/i.test(meta)) {
         targetInput = input
         break
       }
@@ -525,12 +535,12 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     // 3. /my-library shows The Left Hand of Darkness ONCE (no duplicate broken rows)
     // and counts 1 of 5 for 2026 and 1 of 3 for 2025
     await selectGoalYearAndSetTarget(page, 2026, 5)
-    await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
     const bookLinks = await main.locator('a[href="/books/9780441478125"]').count()
     expect(bookLinks, 'Expected /my-library to list the re-read book once, not duplicate rows').toBe(1)
 
     await selectGoalYearAndSetTarget(page, 2025, 3)
-    await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*3(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)1\s*(?:of|\/)\s*3(?!\d)/i)
 
     // 4. Complete the same book a SECOND time in 2026 (2026-06-20) -> 2026 goal counts as 2 of 5
     await logReread(page, '9780441478125', 'finished', { finishedOn: '2026-06-20' })
@@ -540,7 +550,7 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     await expect(main).toContainText(datePattern('2026-06-20'))
 
     await selectGoalYearAndSetTarget(page, 2026, null)
-    await expect(main).toContainText(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)2\s*(?:of|\/)\s*5(?!\d)/i)
 
     // 5. Deleting the single 2026-06-20 re-read session immediately recalculates 2026 goal back to 1 of 5
     await page.goto('/books/9780441478125')
@@ -551,7 +561,7 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     await expect(main).not.toContainText(datePattern('2026-06-20'))
 
     await selectGoalYearAndSetTarget(page, 2026, null)
-    await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
   })
 
   test('DNF re-read enforces strict stopping point and reason without harming earlier finished reads, and never counts toward annual goal', async ({ page }) => {
@@ -596,7 +606,7 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     await expect(main).toContainText(datePattern('2026-03-15'))
 
     await selectGoalYearAndSetTarget(page, 2026, null)
-    await expect(main).toContainText(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)1\s*(?:of|\/)\s*5(?!\d)/i)
   })
 
   test('re-reads keep at most one public rating per reader, preserve eligibility when a reader has a finished read plus a DNF re-read, and keep read history private', async ({ page }) => {
@@ -612,7 +622,25 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
     await expect(main).not.toContainText(/(?<!\d)[23]\s*ratings?|\([23]\)/i)
 
     // Catalog card also shows 4.50 (1 rating)
-    await page.goto('/catalog?q=Left+Hand')
+    await page.goto('/catalog')
+    const searchInput = main
+      .getByRole('searchbox')
+      .or(main.getByRole('textbox', { name: /search/i }))
+      .or(main.getByPlaceholder(/search/i))
+      .first()
+    await expect(searchInput).toBeVisible()
+    await searchInput.fill('Left Hand')
+    const searchForm = searchInput.locator('xpath=ancestor::form[1]')
+    if ((await searchForm.count()) > 0) {
+      const submit = formSubmitButton(searchForm)
+      if ((await submit.count()) > 0 && (await submit.isVisible())) {
+        await submit.click()
+      } else {
+        await searchInput.press('Enter')
+      }
+    } else {
+      await searchInput.press('Enter')
+    }
     await expect(main).toContainText('The Left Hand of Darkness')
     await expect(main).toContainText(/4\.50?(?!\d)/)
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
@@ -637,7 +665,11 @@ test.describe('@story-07 Re-Reads & Multi-Completion Goal Semantics', () => {
       .waitForResponse((res) => res.request().method() === 'DELETE', { timeout: 5_000 })
       .catch(() => null)
     await main.getByRole('button', { name: /delete/i }).first().click()
-    const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const dialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /delete|confirm|yes/i }) }))
+      .first()
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: /delete|confirm|yes/i }).first().click()
 

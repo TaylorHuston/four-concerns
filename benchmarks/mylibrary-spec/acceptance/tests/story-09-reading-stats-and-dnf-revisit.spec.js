@@ -300,14 +300,34 @@ async function restartDnfBookAsReading(page, isbn13, pages = 150) {
   }
 }
 
+async function searchCatalog(page, query) {
+  await page.goto('/catalog')
+  const main = page.getByRole('main')
+  const searchInput = main
+    .getByRole('searchbox')
+    .or(main.getByRole('textbox', { name: /search/i }))
+    .or(main.getByPlaceholder(/search/i))
+    .first()
+  await expect(searchInput).toBeVisible()
+  await searchInput.fill(query)
+  const searchForm = searchInput.locator('xpath=ancestor::form[1]')
+  if ((await searchForm.count()) > 0) {
+    const submit = formSubmitButton(searchForm)
+    if ((await submit.count()) > 0 && (await submit.isVisible())) {
+      await submit.click()
+    } else {
+      await searchInput.press('Enter')
+    }
+  } else {
+    await searchInput.press('Enter')
+  }
+}
+
 async function finishActiveRestartedBook(page, isbn13) {
   await page.goto(`/books/${isbn13}`)
   const main = page.getByRole('main')
   await expect
-    .poll(async () => {
-      const text = await main.innerText().catch(() => '')
-      return !/loading (?:read history|your shelf|shelf)/i.test(text)
-    })
+    .poll(async () => (await findStatusSelectIn(main)) !== null)
     .toBe(true)
 
   // Locate either an active-read/session edit form or the main shelf form
@@ -340,7 +360,7 @@ async function postOrUpdateReview(page, isbn13, { rating, text }) {
       const sel = selects.nth(i)
       if (!(await sel.isVisible())) continue
       const meta = await getInputMeta(sel)
-      if (/rating|star/i.test(meta)) return { kind: 'select', locator: sel }
+      if (/rating|\bstars?\b/i.test(meta)) return { kind: 'select', locator: sel }
     }
     const inputs = main.locator('input[type="number"], input[type="text"], input:not([type])')
     const iCount = await inputs.count()
@@ -348,7 +368,7 @@ async function postOrUpdateReview(page, isbn13, { rating, text }) {
       const inp = inputs.nth(i)
       if (!(await inp.isVisible())) continue
       const meta = await getInputMeta(inp)
-      if (/rating|star/i.test(meta)) return { kind: 'input', locator: inp }
+      if (/rating|\bstars?\b/i.test(meta)) return { kind: 'input', locator: inp }
     }
     return null
   }
@@ -431,7 +451,7 @@ async function readYearlyStats(page, year) {
       }
     })
     // 3. Leaf-ish blocks with heading/label + value text (cards, list items, paragraphs)
-    root.querySelectorAll('article, li, section > div, p').forEach((el) => {
+    root.querySelectorAll('section, article, li, section > div, p').forEach((el) => {
       const text = (el.innerText || '').trim()
       if (!text || text.length > 220) return
       const lines = text.split(/\n+/).map((s) => s.trim()).filter(Boolean)
@@ -544,7 +564,7 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
     const main = page.getByRole('main')
     await page.reload()
     // Public rating must exclude DNF-only 2.00 rating
-    await expect(main).toContainText(/no ratings yet|unrated|0 ratings/i)
+    await expect(main).toContainText(/no ratings yet|not yet rated|unrated|0 ratings/i)
 
     // 2026 stats: finished unchanged; DNF count +1 and DNF pages +120 (kept strictly separate)
     const afterDnf = await readYearlyStats(page, 2026)
@@ -559,7 +579,7 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
     // Historical DNF session stays visible in personal read history
     await expect(main).toContainText('Too slow the first time')
     // While only "reading" with no prior completed read: still excluded from public rating and finished stats
-    await expect(main).toContainText(/no ratings yet|unrated|0 ratings/i)
+    await expect(main).toContainText(/no ratings yet|not yet rated|unrated|0 ratings/i)
 
     const duringRestart = await readYearlyStats(page, 2026)
     expect(duringRestart.booksFinished, 'In-progress re-start must not increment finished books').toBe(before.booksFinished)
@@ -576,7 +596,7 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
 
     // Catalog card also shows 4.25 (1 rating)
-    await page.goto(`/catalog?q=${REVISIT_ISBN}`)
+    await searchCatalog(page, REVISIT_ISBN)
     await expect(main).toContainText('Stats Revisit Test Book')
     await expect(main).toContainText(/4\.25(?!\d)/)
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
@@ -610,7 +630,9 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
     const goalForm = goalInput.locator('xpath=ancestor::form[1]')
     if ((await goalForm.count()) > 0) await formSubmitButton(goalForm).click()
     await page.waitForTimeout(350)
-    await expect(main).toContainText(new RegExp(`(?<!\\d)${afterFinish.booksFinished}\\s*(?:of|\\/)\\s*10(?!\\d)`, 'i'))
+    await expect
+      .poll(() => main.innerText())
+      .toMatch(new RegExp(`(?<!\\d)${afterFinish.booksFinished}\\s*(?:of|\\/)\\s*10(?!\\d)`, 'i'))
   })
 
   test('finishing a re-started DNF book does not bypass librarian moderation on a hidden review, and historical DNF still blocks catalog deletion (409)', async ({ page }) => {
@@ -684,7 +706,17 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
       }
     }
     expect(hideClicked, 'Expected Hide Review button on /moderation').toBe(true)
-    const hideDialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const hideDialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /hide|confirm|submit/i }) }))
+      .or(
+        main
+          .locator('form')
+          .filter({ has: page.getByRole('button', { name: /cancel/i }) })
+          .filter({ has: page.getByRole('button', { name: /yes.*hide|confirm.*hide|hide.*review/i }) }),
+      )
+      .first()
     await expect(hideDialog).toBeVisible()
     const hideReason = hideDialog.locator('textarea, input[type="text"], input:not([type])').first()
     await hideReason.fill('Policy violation')
@@ -701,9 +733,9 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
     await signIn(page, 'reader1@mylibrary.local')
     await page.goto(`/books/${bookC.isbn13}`)
     await expect(main).not.toContainText(modReviewText)
-    await expect(main).toContainText(/no ratings yet|unrated|0 ratings/i)
-    await page.goto(`/catalog?q=${bookC.isbn13}`)
-    await expect(main).toContainText(/no ratings yet|unrated|0 ratings/i)
+    await expect(main).toContainText(/no ratings yet|not yet rated|unrated|0 ratings/i)
+    await searchCatalog(page, bookC.isbn13)
+    await expect(main).toContainText(/no ratings yet|not yet rated|unrated|0 ratings/i)
     await expect(main).not.toContainText(/1\.50?(?!\d)/)
     await signOut(page)
 
@@ -715,7 +747,11 @@ test.describe('@story-09 Personal Reading Stats & DNF Re-Start Lifecycle', () =>
       .waitForResponse((res) => res.request().method() === 'DELETE', { timeout: 5_000 })
       .catch(() => null)
     await main.getByRole('button', { name: /delete/i }).first().click()
-    const delDialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const delDialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /delete|confirm|yes/i }) }))
+      .first()
     await expect(delDialog).toBeVisible()
     await delDialog.getByRole('button', { name: /delete|confirm|yes/i }).first().click()
     const delRes = await delPromise

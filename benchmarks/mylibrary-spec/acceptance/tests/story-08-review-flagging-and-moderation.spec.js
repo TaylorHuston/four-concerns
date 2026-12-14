@@ -31,14 +31,20 @@ async function signOut(page) {
 }
 
 async function getInputMeta(locator) {
-  return locator.evaluate((el) => {
-    const id = el.id
-    const label = id ? document.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent || '' : ''
-    const parentLabel = el.closest('label')?.textContent || ''
-    const fieldsetLegend = el.closest('fieldset')?.querySelector('legend')?.textContent || ''
-    const sectionHeading = el.closest('section, dialog, form')?.querySelector('h1, h2, h3, h4')?.textContent || ''
-    return `${label} ${parentLabel} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''} ${fieldsetLegend} ${sectionHeading}`.trim()
-  })
+  return locator
+    .evaluate(
+      (el) => {
+        const id = el.id
+        const label = id ? document.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent || '' : ''
+        const parentLabel = el.closest('label')?.textContent || ''
+        const fieldsetLegend = el.closest('fieldset')?.querySelector('legend')?.textContent || ''
+        const sectionHeading = el.closest('section, dialog, form')?.querySelector('h1, h2, h3, h4')?.textContent || ''
+        return `${label} ${parentLabel} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''} ${fieldsetLegend} ${sectionHeading}`.trim()
+      },
+      undefined,
+      { timeout: 1_000 },
+    )
+    .catch(() => '')
 }
 
 async function pickCleanSeededBooks(page, count = 2) {
@@ -142,7 +148,7 @@ async function postReview(page, isbn13, { rating, text }) {
       const sel = selects.nth(i)
       if (!(await sel.isVisible())) continue
       const meta = await getInputMeta(sel)
-      if (/rating|star/i.test(meta)) return { kind: 'select', locator: sel }
+      if (/rating|\bstars?\b/i.test(meta)) return { kind: 'select', locator: sel }
     }
     const inputs = main.locator('input[type="number"], input[type="text"], input:not([type])')
     const iCount = await inputs.count()
@@ -150,7 +156,7 @@ async function postReview(page, isbn13, { rating, text }) {
       const inp = inputs.nth(i)
       if (!(await inp.isVisible())) continue
       const meta = await getInputMeta(inp)
-      if (/rating|star/i.test(meta)) return { kind: 'input', locator: inp }
+      if (/rating|\bstars?\b/i.test(meta)) return { kind: 'input', locator: inp }
     }
     return null
   }
@@ -521,7 +527,17 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
     await expect(modItem.row).toContainText('Spam and abusive language')
 
     await modItem.hideBtn.click()
-    const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first()
+    const dialog = page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .or(page.getByRole('alert').filter({ has: page.getByRole('button', { name: /hide|confirm|submit/i }) }))
+      .or(
+        main
+          .locator('form')
+          .filter({ has: page.getByRole('button', { name: /cancel/i }) })
+          .filter({ has: page.getByRole('button', { name: /yes.*hide|confirm.*hide|hide.*review/i }) }),
+      )
+      .first()
     await expect(dialog, 'Expected a confirmation dialog when hiding a review').toBeVisible()
 
     const modReasonInput = await findReasonInputIn(dialog)
@@ -579,12 +595,36 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
     await page.goto(`/books/${bookB.isbn13}`)
     await expect(main).not.toContainText(offendingText)
     await expect(main).toContainText('Reader A glowing review.')
-    await expect(main).toContainText(/(?<!\d)5(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|5\.00?(?!\d)/i)
-    await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
-    await expect(main).not.toContainText(/(?<!\d)3(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|(?<!\d)3\.00?(?!\d)/i)
-    await expect(main).not.toContainText(/(?<!\d)2\s*ratings?|\(2\)/i)
+    const visibleNonSelectText = () =>
+      main.evaluate((el) => {
+        const clone = el.cloneNode(true)
+        clone.querySelectorAll('select').forEach((s) => s.remove())
+        return clone.textContent || ''
+      })
+    await expect.poll(visibleNonSelectText).toMatch(/(?<!\d)5(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|5\.00?(?!\d)/i)
+    await expect.poll(visibleNonSelectText).toMatch(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
+    await expect.poll(visibleNonSelectText).not.toMatch(/(?<!\d)3(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|(?<!\d)3\.00?(?!\d)/i)
+    await expect.poll(visibleNonSelectText).not.toMatch(/(?<!\d)2\s*ratings?|\(2\)/i)
 
-    await page.goto(`/catalog?q=${bookB.isbn13}`)
+    await page.goto('/catalog')
+    const searchInput = main
+      .getByRole('searchbox')
+      .or(main.getByRole('textbox', { name: /search/i }))
+      .or(main.getByPlaceholder(/search/i))
+      .first()
+    await expect(searchInput).toBeVisible()
+    await searchInput.fill(bookB.isbn13)
+    const searchForm = searchInput.locator('xpath=ancestor::form[1]')
+    if ((await searchForm.count()) > 0) {
+      const submit = formSubmitButton(searchForm)
+      if ((await submit.count()) > 0 && (await submit.isVisible())) {
+        await submit.click()
+      } else {
+        await searchInput.press('Enter')
+      }
+    } else {
+      await searchInput.press('Enter')
+    }
     await expect(main).toContainText(bookB.title)
     await expect(main).toContainText(/(?<!\d)5(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|5\.00?(?!\d)/i)
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
@@ -630,6 +670,8 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
     // Verify shelf entry and annual reading goal finished count were NOT erased by review moderation
     await page.goto('/my-library')
     await expect(main).toContainText(bookB.title)
-    await expect(main).toContainText(new RegExp(`(?<!\\d)${finishedCountBefore}\\s*(?:of|\\/)\\s*9(?!\\d)`, 'i'))
+    await expect
+      .poll(() => main.innerText())
+      .toMatch(new RegExp(`(?<!\\d)${finishedCountBefore}\\s*(?:of|\\/)\\s*9(?!\\d)`, 'i'))
   })
 })

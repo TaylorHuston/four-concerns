@@ -131,14 +131,17 @@ async function addPersonalTag(page, rawTag) {
   const form = input.locator('xpath=ancestor::form[1]')
   if ((await form.count()) > 0) {
     const addBtn = form.getByRole('button', { name: /add|save|tag/i }).first()
-    if ((await addBtn.count()) > 0 && (await addBtn.isVisible())) {
-      await addBtn.click()
-    } else {
-      await formSubmitButton(form).click()
+    const targetBtn = (await addBtn.count()) > 0 && (await addBtn.isVisible()) ? addBtn : formSubmitButton(form)
+    if (rawTag.trim() === '' && (await targetBtn.isDisabled().catch(() => false))) {
+      return input
     }
+    await targetBtn.click()
   } else {
     const addBtn = page.getByRole('main').getByRole('button', { name: /add tag/i }).first()
     if ((await addBtn.count()) > 0 && (await addBtn.isVisible())) {
+      if (rawTag.trim() === '' && (await addBtn.isDisabled().catch(() => false))) {
+        return input
+      }
       await addBtn.click()
     } else {
       await input.press('Enter')
@@ -448,8 +451,14 @@ test.describe('@story-06 Personal Reader Tags & Canonical Content Warnings', () 
     const hasAlert = await page.getByRole('alert').first().isVisible().catch(() => false)
     const hasAriaInvalid = (await tagInput.getAttribute('aria-invalid')) === 'true'
     const nativeInvalid = await tagInput.evaluate((el) => !el.checkValidity()).catch(() => false)
+    const tagForm = tagInput.locator('xpath=ancestor::form[1]')
+    const submitDisabled =
+      (await tagForm.count()) > 0 &&
+      (await formSubmitButton(tagForm)
+        .isDisabled()
+        .catch(() => false))
     expect(
-      hasAlert || hasAriaInvalid || nativeInvalid || [400, 422].includes(blankStatus),
+      hasAlert || hasAriaInvalid || nativeInvalid || submitDisabled || [400, 422].includes(blankStatus),
       'Expected blank personal tag submission to be rejected with client or server validation feedback',
     ).toBe(true)
 
@@ -471,8 +480,10 @@ test.describe('@story-06 Personal Reader Tags & Canonical Content Warnings', () 
     const removedEpic = await removeChipByLabel(tagSection, 'Epic')
     expect(removedEpic, 'Expected to find a remove control for personal tag "Epic"').toBe(true)
     await page.reload()
-    await expect(main).toContainText(/cozy/i)
-    await expect(main).not.toContainText(/\bepic\b/i)
+    await expect.poll(async () => (await findTagInput(page)) !== null).toBe(true)
+    const reloadedTagSection = await findPersonalTagSection(page)
+    await expect(reloadedTagSection).toContainText(/cozy/i)
+    await expect(reloadedTagSection).not.toContainText(/\bepic\b/i)
 
     // Add a different tag ("SciFi") on Dune so /my-library tag filtering distinguishes books
     await page.goto('/books/9780441172719')

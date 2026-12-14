@@ -222,7 +222,7 @@ async function findGoalTargetInput(page) {
       const parentLabel = el.closest('label')?.textContent || ''
       return `${label} ${parentLabel} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''}`.trim()
     })
-    if (/target|goal|books/i.test(meta) && !/year|search/i.test(meta)) {
+    if (/target|goal|books|reads/i.test(meta) && !/year|search/i.test(meta)) {
       return input
     }
   }
