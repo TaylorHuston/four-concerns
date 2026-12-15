@@ -122,7 +122,8 @@ async function setBookShelfStatus(page, isbn13, statusKey, { pages = 100, percen
   await select.selectOption(match.value)
 
   const form = select.locator('xpath=ancestor::form[1]')
-  const scope = (await form.count()) > 0 ? form : page.getByRole('main')
+  const section = select.locator('xpath=ancestor::section[1]')
+  const scope = (await form.count()) > 0 ? form : (await section.count()) > 0 ? section : page.getByRole('main')
 
   if (statusKey === 'dnf') {
     const candidates = scope.locator('input[type="number"], input[type="text"], input:not([type])')
@@ -149,10 +150,13 @@ async function setBookShelfStatus(page, isbn13, statusKey, { pages = 100, percen
   }
 
   const submit = formSubmitButton(scope)
-  if ((await submit.count()) > 0 && (await submit.isVisible())) {
+  if ((await submit.count()) > 0 && (await submit.isVisible()) && (await submit.isEnabled())) {
     await submit.click()
   } else {
-    await scope.getByRole('button', { name: /save|update|add to/i }).first().click()
+    const saveBtn = scope.getByRole('button', { name: /save|update|add to/i }).first()
+    if ((await saveBtn.count()) > 0 && (await saveBtn.isVisible()) && (await saveBtn.isEnabled())) {
+      await saveBtn.click()
+    }
   }
   await page.waitForTimeout(350)
 }

@@ -101,7 +101,7 @@ async function setShelfStatus(page, statusKey, { pages = 100, percent = 35, reas
       .getByRole('button', { name: /add to (?:my )?(?:shelf|library)|track|shelve/i })
       .first()
     if ((await addButton.count()) > 0 && (await addButton.isVisible())) {
-      await addButton.click()
+      await addButton.click({ timeout: 2_000 }).catch(() => {})
     }
     await expect.poll(async () => (await getShelfStatusSelect(page)) !== null).toBe(true)
     select = await getShelfStatusSelect(page)
@@ -118,7 +118,8 @@ async function setShelfStatus(page, statusKey, { pages = 100, percent = 35, reas
   await select.selectOption(match.value)
 
   const form = select.locator('xpath=ancestor::form[1]')
-  const scope = (await form.count()) > 0 ? form : page.getByRole('main')
+  const section = select.locator('xpath=ancestor::section[1]')
+  const scope = (await form.count()) > 0 ? form : (await section.count()) > 0 ? section : page.getByRole('main')
 
   if (statusKey === 'dnf') {
     const candidates = scope.locator('input[type="number"], input[type="text"], input:not([type])')

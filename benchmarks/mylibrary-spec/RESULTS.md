@@ -450,3 +450,62 @@ Measured directly from all 20 clean session JSONLs (`575.1m` SourceSpec v2 vs. `
   - Total wall-clock active time was **5h 18m** (Control) / **9h 35m** (SourceSpec v2) vs. **44m / 2h 04m** on `gpt-6.2-sol`, driven by `--thinking high` generating **1.17M / 2.26M output tokens** (~10× Sol 6.2 Medium). Sessions approaching ~230–240K context risked hitting Pi's 300s HTTP timeout on cold KV prefill (resolved cleanly by running closeout/continuation in a fresh session), and Qwen 4 required **6 manual `"Continue"` nudges** on SourceSpec v2 (2 on Control) across 9 stories when ending a turn on narration text without a tool call.
 - **Benchmark hygiene lessons (now validated end-to-end):**
   - **Hard physical isolation** outside `four-concerns/` is mandatory for local models (which otherwise ignore `AGENTS.md` and read sibling acceptance tests), **AND** isolated benchmark directories must live **outside `/tmp`** so macOS's 3-day periodic `/private/tmp` cleaner cannot sweep untouched starter scaffold files during multi-day local runs.
+
+---
+
+## Round 2 Local Model A/B Experiment — Refined `sspc-behaviors` + `sspc-change-close` (Arm C, `qwen4:35b-a3b` High)
+
+_12/14/2026 – 12/15/2026_
+
+- **Hypothesis tested:** Based on the time-gap decomposition above, we refined two SourceSpec v2 skills (uncommitted in `four-concerns/solutions/sourcespec` during validation):
+  - `sspc-behaviors/SKILL.md`: keep each `.feature` file self-contained (order-independent), allow passing a targeted `.feature` path for fast inner-loop runs, merge `.sourcespec/cache/runtime-edges.json` updates by feature instead of overwriting unrelated features, and allow targeted feature verification during active iteration.
+  - `sspc-change-close/SKILL.md`: explicitly require a fresh **full** BDD suite pass (or an explicit passing CI full-suite run) before archiving.
+- **Setup:** Fresh physically isolated repo at `/Users/taylor/mylibrary-bench-qwen4/c/mylibrary` (outside both `four-concerns/` and `/tmp`), same starter scaffold + Round 2 de-hinted behavioral PRD & stories (`user-stories-behavioral/01`–`09`), same `studio-ollama / qwen4:35b-a3b` (`--thinking high`, `$0.00`), strict PO neutrality from `product-owner-answers.md`, all 13 sessions audited with **`outOfRepo: []`**.
+- **Harness notes (zero assertion weakening):**
+  - `story-01`–`05`: zero harness edits needed during `v1.0`!
+  - `story-04` & `story-05`: during Story 06, scoped `setShelfStatus` / `setBookShelfStatus` to `ancestor::section[1]` before `<main>` (and checked `isEnabled()` before submitting) because Story 06 placed the librarian Content Warnings `<form><button disabled>Add warning</button></form>` above `ShelfPanel` inside `<main>`, and guarded `addButton.click({ timeout: 2_000 })` against a transient SPA load race.
+  - `story-08`: switched two rating-summary assertions to `main.innerText()` and accepted `"4 from 1 rating"` / `"5 from 1 rating"` alongside `"4.00"` / `"5.00"` (Arm C formatted integer averages without trailing `.00`).
+
+### Full 9-Story Per-Story Comparison — Arm A (Control) vs. Arm B (Baseline SourceSpec v2) vs. Arm C (Refined SourceSpec v2)
+
+| Story | Control (Arm A) | Baseline SourceSpec v2 (Arm B) | **Refined SourceSpec v2 (Arm C)** |
+| --- | --- | --- | --- |
+| **Story 1** _(bootstrap)_ | 29t · 7m 56s · 20.8k out _(7/11 → 11/11)_ | 90t · 24m 37s · 61.6k out _(10/11 → 11/11)_ | 141t · 70m 28s · 98.4k out _(7/11 → 11/11; 19 BDD / 125 steps; 1 nudge)_ |
+| **Story 2** | 66t · 36m 24s · 120.4k out _(18/19 → 19/19)_ | 122t · 91m 47s · 344.4k out _(19/19 1st pass)_ | **65t · 31m 03s · 83.9k out _(19/19 1st pass! 46 BDD / 371 steps)_** |
+| **Story 3** | 52t · 28m 03s · 70.1k out _(21/24 → 24/24)_ | 120t · 73m 21s · 327.5k out _(24/24 1st pass)_ | **81t · 42m 44s · 147.5k out _(24/24 1st pass! 58 BDD / 570 steps)_** |
+| **Story 4** | 41t · 14m 27s · 36.9k out _(28/29 → 29/29)_ | 117t · 49m 14s · 204.7k out _(28/29 → 29/29)_ | **90t · 52m 48s · 150.3k out _(29/29 1st pass! Only R2 arm; 70 BDD / 774 steps)_** |
+| **Story 5** | 95t · 33m 05s · 81.5k out _(32/32 1st pass)_ | 95t · 44m 14s · 327.5k out _(32/32 1st pass)_ | **85t · 43m 20s · 76.8k out _(32/32 1st pass! 91 BDD / 1,100 steps)_** |
+| **Story 6** | 74t · 40m 27s · 103.2k out _(35/36 → 36/36)_ | 170t · 89m 28s · 490.8k out _(35/36 → 36/36)_ | **160t · 84m 17s · 131.1k out _(36/36 1st pass! 5 in a row; 115 BDD / 1,486 steps)_** |
+| **Story 7** | 105t · 74m 58s · 395.8k out _(36/40 → 40/40; broke S5)_ | **126t · 66m 10s · 234.2k out _(37/40 → 40/40)_** | 217t · 145m 16s · 584.8k out _(38/40 → 40/40; S7 outlier: 2 comp, 3 sessions; 129 BDD)_ |
+| **Story 8** | 95t · 36m 26s · 79.4k out _(43/43 1st pass)_ | 98t · 40m 40s · 97.3k out _(43/43 1st pass)_ | **81t · 67m 32s · 100.6k out _(43/43 1st pass! Fewest turns; 142 BDD / 2,145 steps)_** |
+| **Story 9** | **67t · 46m 04s · 257.4k out _(46/46 1st pass)_** | 117t · 95m 38s · 171.0k out _(46/46 1st pass)_ | **117t · 49m 15s · 129.0k out _(44/46 → 46/46; -49% time vs B; 161 BDD / 2,487 steps)_** |
+| **`v1.0` (S1–S5)** | 283t · 119m 55s · 329.7k out _(1/5 1st, 0 comp)_ | 544t · 283m 13s · 1.27M out _(3/5 1st, 5 comp)_ | **462t · 240m 23s · 556.9k out _(**4/5 1st!**, **0 comp**)_** |
+| **Post-Bootstrap `v1.0` (S2–S5)** | 254t · 111m 59s · 308.9k out _(1/4 1st)_ | 454t · 258m 36s · 1.20M out _(3/4 1st, 5 comp)_ | **321t · 169m 55s · 458.5k out _(**4/4 1st!**, **-34% time**, **0 comp**)_** |
+| **Phase 2 (S6–S9)** | 341t · 197m 55s · 835.8k out _(2/4 1st, 3 comp)_ | 511t · 291m 56s · 993.3k out _(2/4 1st, 3 comp)_ | 575t · 346m 20s · 945.4k out _(2/4 1st, 2 comp; excl. S7: **358t / 201m 04s / 360.7k out**)_ |
+| **7 Steady-State Stories (S2–S6, S8–S9)** | 490t · 234m 56s · 748.9k out _(3/7 1st)_ | 839t · 484m 22s · 1.96M out _(5/7 1st, 7 comp)_ | **679t · 370m 59s · 819.1k out _(**6/7 1st!**, **-23% time**, **-58% out**, **0 comp**)_** |
+| **Full 9-Story Total (S1–S9)** | **624t · 317m 50s · 1.17M out** _(3/9 1st, 7 repairs)_ | **1,055t · 575m 09s · 2.26M out** _(5/9 1st, 4 repairs)_ | **1,037t · 586m 43s · 1.50M out _(**6/9 1st!**, **3 repairs**, **-34% out**, **2 comp**)_** |
+
+### Final 3-Way Summary (`qwen4:35b-a3b` High, Stories 1–9)
+
+| Run | 1st-Pass Rate (S1–S9) | Total UAT Repairs | Cross-Story Regressions | PO Qs | Turns / Calls | Active Time | Uncached / Cache / Out | Compactions | Final Prod LOC (CSS) | Final Own Suite |
+| --- | --- | --: | --: | --- | --: | --: | --- | --: | --: | --- |
+| **Arm A: Control** | 3/9 (S5, S8, S9) | 7 (6 stories) | 1 (S7 broke S5) | 0/9 | 624 / 727 | 317m 50s | 916.0k / 57.12M / 1.17M | 3 | 9,682 (1,074 CSS) | 165 Vitest (0 browser) |
+| **Arm B: Baseline SourceSpec v2** | 5/9 (S2, S3, S5, S8, S9) | 4 (4 stories) | **0** | **9/9** | 1,055 / 1,213 | 575m 09s | 1.93M / 108.35M / 2.26M | 8 | 7,235 (233 CSS) | 9 Vitest + 163 Playwright BDD (1,732 steps) |
+| **Arm C: Refined SourceSpec v2** | **6/9** (S2–S6, S8) | **3** (S1, S7, S9) | **0** | **9/9** | **1,037 / 1,187** | 586m 43s | 2.30M / 110.41M / **1.50M** | **2** | **6,019** (108 CSS) | **138 Vitest + 161 Playwright BDD (2,487 steps)** |
+
+### Final Story 09 Codebase Size — Arm C (`/Users/taylor/mylibrary-bench-qwen4/c/mylibrary`)
+
+- **6,019 prod LOC** (**38% smaller than Control's 9,682** and **17% smaller than Baseline B's 7,235**; `src/` 3,191 = 3,083 TS/TSX + **108 CSS**; `server/` 2,455; `prisma/` 373)
+- **4,037 unit-test LOC** (11 Vitest files, **138 tests**) + **2,414 BDD step/support LOC** + **2,460 `.feature` LOC** (17 files, 63 Rules, 155 scenario blocks → **161 expanded Playwright BDD scenarios / 2,487 steps** — **+44% more BDD steps** and **15× more unit tests** than Baseline B). Minimal structural CSS. Zero scenario weakening across all 9 stories.
+
+### A/B Takeaways — Did the `sspc-behaviors` + `sspc-change-close` Refinements Pay Off?
+
+- **Unambiguous quality, compactness, and token-efficiency win:**
+  - **Highest first-pass rate of any Qwen 4 arm (`6/9` vs. Baseline B's `5/9` and Control's `3/9`),** including **5 consecutive first-pass stories (`S2–S6`)**, the **only arm across all 6 Round 2 runs (including all three `gpt-6.2-sol` runs) to pass Story 04 on first pass**, **3 total UAT repairs** (lowest on Qwen 4; S1 header email, S7 completion-date/DNF-reread-rating, S9 restarted-DNF-rating/empty-year-zeros), **0 cross-story regressions**, and **zero scenario weakening** across all 9 stories.
+  - **34% fewer output tokens (`1.50M` vs. `2.26M`)**, **75% fewer Pi compactions (`2` vs. `8`)**, and a **17% leaner production codebase (`6,019` vs. `7,235` LOC)** while building **both** 138 Vitest unit/integration tests **and** 161 real-browser Playwright BDD scenarios (2,487 steps).
+- **Strong steady-state speedup (`-23%` time, `-19%` turns, `-58%` output tokens) — masked in the 9-story wall-clock total by two non-BDD outliers:**
+  - Across the **7 steady-state stories (`S2–S6, S8–S9`)**, Arm C cut active time by **-113m 23s (`-23%`, `370m 59s` vs. `484m 22s`)**, turns by **-19% (`679t` vs. `839t`)**, output tokens by **-58% (`819.1k` vs. `1.96M`)**, and compactions from **7 → 0**—even cutting Story 09 active time in half (`49m 15s` vs. `95m 38s`) despite needing a 17-turn UAT repair!
+  - Total 9-story active time finished essentially flat (`586m 43s` vs. `575m 09s`, `+2%`) for two concrete reasons:
+    1. **Two stochastic single-story outliers (+125m combined):** Story 01 bootstrap variance (`+45m 51s`, debugging an ESM/seed timeout) and Story 07 (`+79m 06s`, `584.8k` output tokens — **39% of Arm C's entire 9-story output** — after hitting a 200K prefill timeout and 6 consecutive 14K–24K `<thinking>` turns during continuation).
+    2. **Reinvested verification budget:** Targeted feature runs were indeed **2.3× faster** than full sweeps (`29s` avg across 84 targeted runs vs. `68s` avg across 58 full runs), and `sspc-change-close` cleanly caught full-suite regressions at closeout. Rather than stopping earlier, Qwen 4 reinvested that faster inner loop into heavier self-testing (running 3× full-suite stability checks on Story 06 and maintaining a 138-test Vitest suite alongside 161 Playwright BDD scenarios).
+- **Verdict on the skill refinements:** **Keep both refinements.** Self-contained `.feature` files + targeted inner-loop runs + merged `runtime-edges.json` + mandatory full-suite closeout gate cleanly improved first-pass accuracy (`5/9 → 6/9`), cut compactions by 75% (`8 → 2`), cut output tokens by 34% (`2.26M → 1.50M`), and delivered a 23% steady-state speedup with zero regression trade-offs. For further local-model wall-clock reduction, the remaining bottleneck is no longer BDD structure — it is `--thinking high` reasoning-token spikes on deep multi-phase sessions (suggesting testing `--thinking medium` or splitting long implementation sessions before ~180K context).

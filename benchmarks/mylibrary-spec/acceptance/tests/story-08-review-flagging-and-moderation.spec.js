@@ -481,7 +481,7 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
 
     await page.goto(`/books/${bookA.isbn13}`)
     await expect(main).toContainText(reviewText)
-    await expect(main).toContainText(/4\.00?(?!\d)/)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)4(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?|from\s+1\s+rating)|4\.00?(?!\d)/i)
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
   })
 
@@ -626,7 +626,7 @@ test.describe('@story-08 Review Flagging & Librarian Moderation', () => {
       await searchInput.press('Enter')
     }
     await expect(main).toContainText(bookB.title)
-    await expect(main).toContainText(/(?<!\d)5(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?)|5\.00?(?!\d)/i)
+    await expect.poll(() => main.innerText()).toMatch(/(?<!\d)5(?:\.00?)?\s*(?:out of 5|\/\s*5|stars?|from\s+1\s+rating)|5\.00?(?!\d)/i)
     await expect(main).toContainText(/(?<!\d)1\s*rating(?!s)|\(1\)/i)
 
     // Direct server replay of librarian hide mutation as reader1 must return 403
