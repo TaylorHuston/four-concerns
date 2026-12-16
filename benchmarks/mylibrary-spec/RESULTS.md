@@ -567,3 +567,70 @@ Measured directly from both 9-session JSONL sets (`sourcespec-r2-sol62` vs. `sou
   2. **Tool-batching variance (`codemode` vs. single-file `edit`/`write`/`bash`):** Baseline batched **53%** of its tool calls (`198/376`) into multi-operation `codemode` scripts (`edit: 59, write: 28, bash: 76`), whereas Refined batched only **25%** (`139/565`; `edit: 159, write: 75, bash: 157`). Those `+189` extra round-trip tool calls drove most of the `+11.3M` cache-read replay (`37.73M` vs. `26.40M`) — and note the Phase 2 gap was much smaller (`$4.02` vs. `$3.63`, `+11%`) than `v1.0` (`$4.34` vs. `$3.27`, `+33%`).
   3. **Redundant closeout full-suite pass (`+$0.30 / +3.7m`):** Because `sspc-change-close` required a *fresh* full BDD pass even when `impl` had just run a full BDD pass on the exact same tree minutes earlier, `gpt-6.2-sol` paid for a second full build + 80–90 scenario Playwright run at closeout.
 - **Concrete refinement takeaway:** Keep self-contained `.feature` files + targeted runs + merged `runtime-edges.json` in `sspc-behaviors` (huge win on weaker/local models, richer test suite on frontier models), and **tighten `sspc-change-close` so it only re-runs the full BDD suite if the last run was targeted or if files changed since the last full pass** — avoiding the redundant double full-suite run on fast frontier models.
+
+
+---
+
+## Round 2 V3 Architecture Head-to-Head — SDD V3 Only (`sdd-v3-sol62`) vs. SDD V3 + SourceSpec V3 (`sdd-sourcespec-v3-sol62`, `gpt-6.2-sol` Medium)
+
+_12/16/2026_
+
+- **Setup:** Two fresh, physically isolated repos cloned from the exact same Round 2 starter commit (`87a1cb4` stripped of V2 skills/config) and run in parallel on `openai / gpt-6.2-sol` (`--thinking medium`) against the exact same de-hinted behavioral PRD & stories (`user-stories-behavioral/01`–`09`), strict PO neutrality from `product-owner-answers.md`, and **zero acceptance harness edits** (`0` compactions on both arms; moved to `implementations/sdd-v3-sol62` and `implementations/sdd-sourcespec-v3-sol62` after completion):
+  - **Arm 1 — `sdd-v3-sol62` (SDD V3 only):** Initialized via `sdd init --delivery-only` (`solutions/sdd-skills@a9f75b3`: `sdd-reconcile`, `sdd-change`, `sdd-implementation`, `sdd-behavior`, `sdd-close`, `sdd-adr`). **Zero** `.sourcespec/`, zero `sourcespec` skill, zero `sourcespec` CLI on `PATH`.
+  - **Arm 2 — `sdd-sourcespec-v3-sol62` (SDD V3 + SourceSpec V3):** Initialized via both `sdd init --delivery-only` (`a9f75b3`) and `sourcespec init --skill` (`solutions/sourcespec@14e1478`: standalone CLI with `list`/`inspect`/`impact`, official `@cucumber/gherkin` parser, and single thin `sourcespec` skill).
+- **Transient network notes:** On Story 08, Arm 1 hit one transient OpenAI 503 and Arm 2 hit one transient `UND_ERR_SOCKET`; both resumed cleanly in the exact same Pi session. On Arm 2 Story 09's initial full UAT run (while Arm 1's 81-scenario BDD suite was pegging CPU), two Story 06 tests timed out on `Edit book` while all three new Story 09 tests passed; re-running Arm 2's full 46-test UAT suite with zero CPU contention passed **46/46** with zero code edits.
+
+### Per-Story Comparison — `sdd-v3-sol62` vs. `sdd-sourcespec-v3-sol62` (`gpt-6.2-sol` Medium)
+
+| Story | **Arm 1: `sdd-v3-sol62` (SDD V3 only)** | **Arm 2: `sdd-sourcespec-v3-sol62` (SDD V3 + SourceSpec V3)** |
+| --- | --- | --- |
+| **Story 1** | **11/11 1st pass** · `$0.44` · 43t · 11m 08s _(8 Vitest + 13 BDD)_ | **11/11 1st pass** · `$0.59` · 64t · 12m 31s _(16 Vitest + 16 BDD; `list`×4, `inspect`×4 wiring `runtime-edges.json`)_ |
+| **Story 2** | 18/19 → 19/19 _(delete dialog ARIA role)_ · `$0.70` · 48t · 16m 46s _(16 Vitest + 34 BDD)_ | 18/19 → 19/19 _(delete dialog ARIA role)_ · `$0.70` · 55t · 14m 47s _(22 Vitest + 32 BDD)_ |
+| **Story 3** | **24/24 1st pass** · `$0.60` · 44t · 15m 29s _(21 Vitest + 42 BDD)_ | **24/24 1st pass** · `$0.62` · 46t · 12m 14s _(29 Vitest + 42 BDD)_ |
+| **Story 4** | 28/29 → 29/29 _(text-only review)_ · `$0.66` · 48t · 15m 09s _(26 Vitest + 52 BDD)_ | 28/29 → 29/29 _(text-only review)_ · `$0.84` · 70t · 14m 37s _(36 Vitest + 55 BDD)_ |
+| **Story 5** | **32/32 1st pass** · `$0.64` · 50t · 13m 45s _(29 Vitest + 57 BDD)_ | **32/32 1st pass** · `$0.63` · 43t · 11m 47s _(40 Vitest + 66 BDD)_ |
+| **Story 6** | **36/36 1st pass** · `$0.76` · 63t · 16m 03s _(32 Vitest + 63 BDD)_ | **36/36 1st pass** · `$1.05` · 81t · 18m 53s _(43 Vitest + 73 BDD; closeout caught shelf/tag UI race)_ |
+| **Story 7** | 38/40 → 40/40 _(`Start Re-Read` button inside shelf `<form>`)_ · `$1.01` · 76t · 20m 48s _(35 Vitest + 72 BDD)_ | 38/40 → 40/40 _(`Start Re-Read` button inside shelf `<form>`)_ · **`$0.87` · 59t · 16m 42s** _(46 Vitest + 79 BDD; `impact ShelfEntry`)_ |
+| **Story 8** | **43/43 1st pass** · `$0.72` · 57t · 14m 48s _(41 Vitest + 77 BDD)_ | **43/43 1st pass** · `$0.81` · 62t · 15m 59s _(51 Vitest + 83 BDD)_ |
+| **Story 9** | **46/46 1st pass** · **`$0.80` · 52t** · 24m 13s _(44 Vitest + 81 BDD)_ | **46/46 1st pass** · `$0.97` · 75t · 22m 14s _(55 Vitest + 88 BDD; `impact ReadSession.status`, `impact Book.pageCount`, `inspect goal`)_ |
+| **`v1.0` (S1–S5)** | **`$3.05` · 233t · 72m 17s** _(3/5 1st pass; 4/5 functional)_ | `$3.37` · 278t · 65m 56s _(3/5 1st pass; 4/5 functional)_ |
+| **Phase 2 (S6–S9)** | **`$3.29` · 248t · 75m 52s** _(3/4 1st pass; 4/4 functional!)_ | `$3.71` · 277t · 73m 48s _(3/4 1st pass; 4/4 functional!)_ |
+| **Full 9-Story Total** | **`$6.34` · 481t / 441c · 148m 10s** _(6/9 1st; **8/9 functional**, 0 reg)_ | **`$7.08` · 555t / 515c · 139m 44s** _(6/9 1st; **8/9 functional**, 0 reg)_ |
+
+### Cumulative 6-Way Comparison on `gpt-6.2-sol` (Medium, Stories 1–9)
+
+| Run | UAT | 1st-Pass (S1–S9) | UAT Repairs | PO Qs | Turns / Calls | Active Time | Uncached / Cache / Out | Cost ($) | Final Prod LOC (CSS) | Final Own Suite |
+| --- | --- | --- | --: | --- | --: | --: | --- | --: | --: | --- |
+| **control-r2-sol62** | 46/46 | 7/9 (S4, S7) | 2 | 0/9 | 158 / 147 | 43m 47s | 574.6k / 5.30M / 100.9k | `$2.69` | 3,222 (360) | 32 Vitest (0 browser) |
+| **sdd-v3-sol62 (V3 SDD only)** | **46/46** | **6/9** _(8/9 func: S2 role, S4 text-only, S7 btn-in-form)_ | 3 _(1 func)_ | **9/9** | 481 / 441 | 148m 10s | **777.5k** / **24.78M** / 231.0k | **`$6.34`** | 3,484 (234) | 44 Vitest + **81 BDD** |
+| **sourcespec-r2-sol62 (V2 base)** | 46/46 | 7/9 (S4, S9) | 2 | 8/9 | 415 / 376 | 123m 35s | 990.9k / 26.40M / 228.2k | `$6.90` | **2,889** (174) | 33 Vitest + 85 BDD |
+| **sdd-sourcespec-v3-sol62 (V3 SDD+SS)** | **46/46** | **6/9** _(8/9 func: S2 role, S4 text-only, S7 btn-in-form)_ | 3 _(1 func)_ | **9/9** | 555 / 515 | 139m 44s | **822.2k** / 30.34M / 240.0k | `$7.08` | 3,235 (127) | 55 Vitest + **88 BDD** |
+| **sourcespec-r2-refined-sol62 (V2 ref)** | 46/46 | 7/9 (S4, S9) | 2 | 9/9 | 603 / 565 | 153m 03s | 948.6k / 37.73M / 269.3k | `$8.36` | 3,264 (247) | 57 Vitest + 90 BDD |
+| **openspec-r2-sol62** | 46/46 | 5/9 (S4, S7–S9) | 4 | 1/9 | 573 / 533 | 119m 10s | 1.30M / 39.86M / 238.6k | `$8.96` | 3,648 (184) | 107 Vitest (0 browser) |
+
+### Phase Breakdown — V2 vs. V3 (`gpt-6.2-sol` Medium, 9 Stories)
+
+| Phase | V2 Base (`sourcespec-r2`) | V2 Refined (`sourcespec-r2-ref`) | **V3 SDD Only (`sdd-v3`)** | **V3 SDD + SourceSpec (`sdd-sourcespec-v3`)** |
+| --- | --- | --- | --- | --- |
+| **Proposal (`sdd-change`)** | 64t · `$1.03` · 9.4m | 74t · `$0.75` · 9.6m | **51t · `$0.51` · 6.1m** | **57t · `$0.56` · 6.4m** |
+| **Brief (`sdd-implementation`)** | 83t · `$1.07` · 14.2m | 94t · `$1.16` · 15.7m | **67t · `$0.77` · 12.0m** | **73t · `$0.82` · 13.4m** |
+| **Impl + BDD (`sdd-behavior`)** | 192t · `$3.51` · 78.4m | 333t · `$4.84` · 102.5m | **268t · `$3.70` · 101.8m** _(20 full / 30 tgt)_ | 314t · `$4.12` · 93.4m _(24 full / 13 tgt)_ |
+| **UAT Repairs** | 26t · `$0.51` · 8.2m _(2)_ | 33t · `$0.51` · 8.2m _(2)_ | **25t · `$0.40` · 10.2m** _(3)_ | **29t · `$0.39` · 8.0m** _(3)_ |
+| **Closeout (`sdd-close`)** | 50t · `$0.79` · 13.3m | 69t · `$1.09` · 17.0m | 70t · `$0.96` · 18.0m | 82t · `$1.19` · 18.5m |
+| **Total** | 415t · `$6.90` · 123.6m | 603t · `$8.36` · 153.1m | **481t · `$6.34` · 148.2m** | 555t · `$7.08` · 139.7m |
+
+### Key Takeaways from the V3 Head-to-Head
+
+1. **V3 SDD-only (`$6.34`) is the lowest-cost full-BDD run recorded on `gpt-6.2-sol`:**
+   - **-24% cheaper (`-$2.02`)** than V2 refined (`$8.36`), **-8% cheaper (`-$0.56`)** than V2 baseline (`$6.90`), and **-29% cheaper (`-$2.62`)** than OpenSpec (`$8.96`), with the **lowest uncached input (`777.5k`)** of any spec-driven run.
+   - Lean V3 skills (`41–62` lines each) cut Proposal + Brief cost by **~39%** (`$1.28` on SDD-only and `$1.38` on SDD+SourceSpec vs. `$2.10` V2 baseline and `$1.91` V2 refined), and `sdd-close` successfully reused unchanged candidate verification on multiple stories (`44–63s` closeouts when no files changed).
+2. **BDD Example Mapping (`old → new` + distinguishing concrete examples) solved Story 09 cold on BOTH arms (`2/2` first-pass):**
+   - Both V2 runs previously missed Story 09's restarted-DNF / distinct-book rating rules on first pass. Under V3, **both** arms proactively surfaced the exact distinguishing examples (e.g., two finishes of a 5-star book + one finish of a 2-star book = `3.50` vs. `4.00`; undated legacy DNFs excluded; restarted DNF rating stays excluded while `reading`) and passed **46/46 on the first pass** with zero regressions and zero scenario weakening (`base..candidate` diff audits clean across all 18 closeouts).
+   - Across all 9 stories, both arms had **only 1 genuine functional miss** (Story 04 text-only review, **8/9 functional first-pass**). The other two repairs were identical UI/harness semantics issues on both arms: Story 02 missing `role="dialog"`/`role="alertdialog"` on an inline delete confirmation panel, and Story 07 placing `<button type="button">Start Re-Read</button>` inside the main shelf `<form>` (tripping the harness's `isInsideRereadForm` check).
+3. **SDD V3 only (`$6.34`) vs. SDD V3 + SourceSpec V3 (`$7.08`, `+$0.74` / `+11.7%`):**
+   - On a ~3,300 LOC codebase, SDD V3 alone delivered identical functional quality (`46/46`, exact same 3 repairs) at lower cost (`$6.34` vs. `$7.08`), fewer turns (`481` vs. `555`), and lower token replay (`24.78M` vs. `30.34M` cache read), while SDD+SourceSpec ran **8.4m faster** in active time (`139m 44s` vs. `148m 10s`), shipped a slightly larger test suite (**55 Vitest + 88 BDD** vs. 44 Vitest + 81 BDD), and produced slightly tighter prod LOC (**3,235** vs. 3,484).
+   - **How Arm 2 used V3 SourceSpec (`12` CLI calls total):** Arm 2 wisely skipped SourceSpec on Stories 02–06 and 08 (direct reads were faster), spent `+$0.15` on Story 01 wiring & verifying per-feature `.sourcespec/cache/runtime-edges.json` (`72` scenarios captured across 10 features), and reached for **`sourcespec impact`** on the two deepest cross-feature stories — **Story 07** (`impact ShelfEntry` → 24 candidate Rules across 6 features, where Arm 2 beat Arm 1 by `-$0.13` and `-17t`) and **Story 09** (`impact ReadSession.status` → 11 candidate Rules + `+32 hub-only scenarios` summarized cleanly, `impact Book.pageCount`, `inspect GET /api/my-library/goal/:year`).
+   - **Architecture validation:** Keeping SDD and SourceSpec **completely independent packages** paid off empirically — SDD V3 stands cleanly on its own (beating every prior spec-driven run on cost and uncached tokens), while SourceSpec V3 adds targeted cross-feature blast-radius queries (`impact`) without polluting SDD skills or forcing overhead on simple stories.
+4. **Final codebase footprints:**
+   - **`sdd-v3-sol62`:** **3,484 prod LOC** (`src/` 1,628 TS/TSX + 234 CSS; `server/` 1,405; `prisma/` 217) + **2,763 test/step LOC** (1,106 Vitest across 8 files / 44 tests + 1,657 BDD steps) + **1,263 `.feature` LOC** (9 files / **81 BDD scenarios**) + **849 archived change/brief LOC** (18 files).
+   - **`sdd-sourcespec-v3-sol62`:** **3,235 prod LOC** (`src/` 1,602 TS/TSX + 127 CSS; `server/` 1,265; `prisma/` 241) + **2,259 test/step LOC** (1,028 Vitest across 7 files / 55 tests + 1,231 BDD steps) + **1,666 `.feature` LOC** (10 files / **88 BDD scenarios**; 72 captured in `runtime-edges.json`) + **845 archived change/brief LOC** (18 files).
