@@ -359,7 +359,10 @@ async function applyCatalogExcludeWarning(page, warningName) {
   // Pattern 1: checkbox labeled with the warning (most common for multi-exclude)
   const checkbox = main.getByRole('checkbox', { name: warnRe }).first()
   if ((await checkbox.count()) > 0 && (await checkbox.isVisible())) {
-    await checkbox.check()
+    if (!(await checkbox.isChecked())) {
+      await checkbox.click()
+    }
+    await expect(checkbox).toBeChecked()
     const form = checkbox.locator('xpath=ancestor::form[1]')
     const urlChanged = await page
       .waitForURL(new RegExp(`[?&][^=]*=.*${escaped}`, 'i'), { timeout: 1_200 })

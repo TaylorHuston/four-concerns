@@ -509,3 +509,61 @@ _12/14/2026 – 12/15/2026_
     1. **Two stochastic single-story outliers (+125m combined):** Story 01 bootstrap variance (`+45m 51s`, debugging an ESM/seed timeout) and Story 07 (`+79m 06s`, `584.8k` output tokens — **39% of Arm C's entire 9-story output** — after hitting a 200K prefill timeout and 6 consecutive 14K–24K `<thinking>` turns during continuation).
     2. **Reinvested verification budget:** Targeted feature runs were indeed **2.3× faster** than full sweeps (`29s` avg across 84 targeted runs vs. `68s` avg across 58 full runs), and `sspc-change-close` cleanly caught full-suite regressions at closeout. Rather than stopping earlier, Qwen 4 reinvested that faster inner loop into heavier self-testing (running 3× full-suite stability checks on Story 06 and maintaining a 138-test Vitest suite alongside 161 Playwright BDD scenarios).
 - **Verdict on the skill refinements:** **Keep both refinements.** Self-contained `.feature` files + targeted inner-loop runs + merged `runtime-edges.json` + mandatory full-suite closeout gate cleanly improved first-pass accuracy (`5/9 → 6/9`), cut compactions by 75% (`8 → 2`), cut output tokens by 34% (`2.26M → 1.50M`), and delivered a 23% steady-state speedup with zero regression trade-offs. For further local-model wall-clock reduction, the remaining bottleneck is no longer BDD structure — it is `--thinking high` reasoning-token spikes on deep multi-phase sessions (suggesting testing `--thinking medium` or splitting long implementation sessions before ~180K context).
+
+---
+
+## Round 2 Frontier Model A/B Experiment — Refined `sspc-behaviors` + `sspc-change-close` (`sourcespec-r2-refined-sol62`, `gpt-6.2-sol` Medium)
+
+_12/15/2026_
+
+- **Setup:** Fresh physically isolated repo run at `/Users/taylor/mylibrary-bench-sol62-refined/mylibrary` (moved to `implementations/sourcespec-r2-refined-sol62` after completion; Qwen 4 Arms A/B/C also moved to `implementations/{control-r2-qwen4,sourcespec-r2-qwen4,sourcespec-r2-refined-qwen4}`), same Round 2 de-hinted behavioral PRD & stories (`user-stories-behavioral/01`–`09`), merged refined SourceSpec v2 skills (`c2517a7`), `openai / gpt-6.2-sol` (`--thinking medium`), strict PO neutrality from `product-owner-answers.md`, all 9 sessions audited with **`outOfRepo: []`** and **0 compactions**.
+- **Harness notes (zero assertion weakening):**
+  - `story-03`: waited for either the status `<select>` or `"Add to my shelf"` button to render in `openShelfControl` before clicking (eliminating a `/books/:isbn13` SPA fetch race).
+  - `story-06`: replaced `checkbox.check()` with `click()` + `expect(checkbox).toBeChecked()` in `applyCatalogExcludeWarning` so React Router v7's `useSearchParams` (`startTransition`) controlled checkbox commit doesn't trip Playwright's synchronous post-click check.
+
+### Per-Story Comparison — Baseline `sourcespec-r2-sol62` vs. Refined `sourcespec-r2-refined-sol62` (`gpt-6.2-sol` Medium)
+
+| Story | Baseline `sourcespec-r2-sol62` | **Refined `sourcespec-r2-refined-sol62`** |
+| --- | --- | --- |
+| **Story 1** | 11/11 1st pass _(16 BDD)_ | **11/11 1st pass** · `$0.63` · 61t · 13m 53s _(11 Vitest + 16 BDD / 120 steps)_ |
+| **Story 2** | 19/19 1st pass | **19/19 1st pass** · `$1.01` · 79t · 20m 40s _(26 Vitest + 38 BDD / 323 steps)_ |
+| **Story 3** | 24/24 1st pass | **24/24 1st pass** · `$0.75` · 56t · 15m 03s _(32 Vitest + 46 BDD / 500 steps)_ |
+| **Story 4** | 28/29 → 29/29 _(text-only review)_ | **28/29 → 29/29** · `$0.99` · 69t · 16m 16s _(same text-only review; 37 Vitest + 56 BDD / 668 steps)_ |
+| **Story 5** | 32/32 1st pass · `$0.74` · 44t · 14m 40s _(67 BDD / 743 steps)_ | **32/32 1st pass** · `$0.96` · 68t · 18m 43s _(41 Vitest + 67 BDD / 859 steps)_ |
+| **Story 6** | 36/36 1st pass · `$0.78` · 47t · 11m 50s _(71 BDD / 852 steps)_ | **36/36 1st pass** · `$0.88` · 59t · 16m 20s _(44 Vitest + 73 BDD / 1,000 steps)_ |
+| **Story 7** | **40/40 1st pass** · `$0.94` · 51t · 15m 40s _(76 BDD / 962 steps)_ | **40/40 1st pass** · `$0.95` · 68t · 15m 50s _(PO caught DNF re-read rating rule again!; 47 Vitest + 79 BDD / 1,178 steps)_ |
+| **Story 8** | 43/43 1st pass · `$0.80` · 51t · 14m 38s _(80 BDD / 1,096 steps)_ | **43/43 1st pass** · `$0.97` · 57t · 16m 23s _(PO caught hidden-review delete/repost lock!; 53 Vitest + 84 BDD / 1,319 steps)_ |
+| **Story 9** | 45/46 → 46/46 · `$1.12` · 67t · 17m 41s _(85 BDD / 1,213 steps)_ | **45/46 → 46/46** · `$1.22` · 86t · 19m 55s _(same restarted-DNF-while-reading rule; 57 Vitest + 90 BDD / 1,445 steps)_ |
+| **`v1.0` (S1–S5)** | **`$3.27` · 199t · 63m 46s** _(4/5 1st pass)_ | `$4.34` · 333t · 84m 35s _(4/5 1st pass)_ |
+| **Phase 2 (S6–S9)** | **`$3.63` · 216t · 59m 49s** _(3/4 1st pass)_ | `$4.02` · 270t · 68m 28s _(3/4 1st pass; **19% cheaper than OpenSpec's `$4.96`**)_ |
+| **Full 9-Story Total** | **`$6.90` · 415t / 376c · 123m 35s** _(7/9 1st, 0 reg)_ | **`$8.36` · 603t / 565c · 153m 03s** _(7/9 1st, 0 reg; **7% cheaper than OpenSpec's `$8.96`**)_ |
+
+### Cumulative 4-Way Comparison on `gpt-6.2-sol` (Medium, Stories 1–9)
+
+| Run | 1st-Pass (S1–S9) | UAT Repairs | PO Qs | Turns / Calls | Active Time | Uncached / Cache / Out | Cost ($) | Final Prod LOC (CSS) | Final Own Suite |
+| --- | --- | --: | --- | --: | --: | --- | --: | --: | --- |
+| **control-r2-sol62** | 7/9 (S4, S7) | 2 | 0/9 | 158 / 147 | 43m 47s | 574.6k / 5.30M / 100.9k | `$2.69` | 3,222 (360) | 32 Vitest (0 browser) |
+| **sourcespec-r2-sol62** | 7/9 (S4, S9) | 2 | 8/9 | 415 / 376 | 123m 35s | 990.9k / 26.40M / 228.2k | `$6.90` | **2,889** (174) | 33 Vitest + 85 BDD (1,213 steps) |
+| **sourcespec-r2-refined-sol62** | **7/9** (S4, S9) | **2** | **9/9** | 603 / 565 | 153m 03s | **948.6k** / 37.73M / 269.3k | `$8.36` | 3,264 (247) | **57 Vitest + 90 BDD (1,445 steps)** |
+| **openspec-r2-sol62** | 5/9 (S4, S7–S9) | 4 | 1/9 | 573 / 533 | 119m 10s | 1.30M / 39.86M / 238.6k | `$8.96` | 3,648 (184) | 107 Vitest (0 browser) |
+
+- **Final codebase size (`sourcespec-r2-refined-sol62`):** **3,264 prod LOC** (`src/` 1,753 = 1,506 TS/TSX + 247 CSS; `server/` 1,218; `shared/` 67; `prisma/` 226) + **2,736 test/step LOC** (1,235 Vitest across 9 files / 57 tests + 1,501 BDD step defs) + **1,555 `.feature` LOC** (8 files, 28 Rules, 72 scenario/outline blocks → **90 expanded Playwright BDD scenarios / 1,445 steps**) + **1,058 archived change/brief LOC** (18 files). Zero scenario weakening across all 9 stories.
+
+### Phase-by-Phase Diagnosis — Why the Same Skill Refinements Helped Qwen 4 Yet Cost `+21%` on `gpt-6.2-sol`
+
+Measured directly from both 9-session JSONL sets (`sourcespec-r2-sol62` vs. `sourcespec-r2-refined-sol62`):
+
+| Phase | Baseline `sourcespec-r2-sol62` | Refined `sourcespec-r2-refined-sol62` | Delta |
+| --- | --- | --- | --- |
+| **Proposal (`sspc-change-proposal`)** | 64t · `$1.03` · 9.4m | 74t · **`$0.75`** · 9.6m | `-$0.28` / `+10t` |
+| **Brief (`sspc-implementation-brief`)** | 83t · `$1.07` · 14.2m | 94t · `$1.16` · 15.7m | `+$0.09` / `+11t` |
+| **Implementation + BDD (`sspc-behaviors`)** | 192t · `$3.51` · 78.4m _(1 tgt / 18 full BDD)_ | 333t · `$4.84` · 102.5m _(37 tgt / 12 full BDD)_ | **`+$1.33` / `+141t` / `+24.1m`** |
+| **UAT Repairs (S4, S9)** | 26t · `$0.51` · 8.2m _(2 tgt / 2 full BDD)_ | 33t · `$0.51` · 8.2m _(2 tgt / 2 full BDD)_ | **`$0.00` / `0.0m`** |
+| **Closeout (`sspc-change-close`)** | 50t · `$0.79` · 13.3m _(17 tgt / 1 full BDD)_ | 69t · `$1.09` · 17.0m _(14 tgt / 5 full BDD)_ | **`+$0.30` / `+19t` / `+3.7m`** |
+
+- **Quality & PO alignment stayed rock-solid (replicating every SourceSpec v2 strength):** Identical **7/9 first-pass rate**, **0 regressions**, **0 scenario weakening**, **9/9 PO questions** (again catching Story 07's DNF re-read rating rule and Story 08's hidden-review delete/repost lock before coding), and even richer verification (**57 Vitest + 90 BDD / 1,445 steps** vs. 33 Vitest + 85 BDD / 1,213 steps) plus **-4% lower uncached input** (`948.6k` vs. `990.9k`).
+- **Why cost (`$8.36` vs. `$6.90`, `+21%`) and turns (`603` vs. `415`, `+45%`) went UP on `gpt-6.2-sol`:**
+  1. **Targeted BDD added inner-loop iterations instead of replacing slow debug loops:** Unlike Qwen 4 (which spent hours in shared-DB debugging loops on Baseline B), `gpt-6.2-sol` was already fast and clean on Baseline (`19` total BDD runs across all 9 `impl` phases, ~2/story). Encouraging targeted inner-loop runs led `gpt-6.2-sol` to run **49 BDD runs during `impl`** (`37` targeted + `12` full — **2.6× more BDD runs**, `32.4m` vs. `23.0m` BDD tool time), and it *still* ran the full suite before exiting `impl`!
+  2. **Tool-batching variance (`codemode` vs. single-file `edit`/`write`/`bash`):** Baseline batched **53%** of its tool calls (`198/376`) into multi-operation `codemode` scripts (`edit: 59, write: 28, bash: 76`), whereas Refined batched only **25%** (`139/565`; `edit: 159, write: 75, bash: 157`). Those `+189` extra round-trip tool calls drove most of the `+11.3M` cache-read replay (`37.73M` vs. `26.40M`) — and note the Phase 2 gap was much smaller (`$4.02` vs. `$3.63`, `+11%`) than `v1.0` (`$4.34` vs. `$3.27`, `+33%`).
+  3. **Redundant closeout full-suite pass (`+$0.30 / +3.7m`):** Because `sspc-change-close` required a *fresh* full BDD pass even when `impl` had just run a full BDD pass on the exact same tree minutes earlier, `gpt-6.2-sol` paid for a second full build + 80–90 scenario Playwright run at closeout.
+- **Concrete refinement takeaway:** Keep self-contained `.feature` files + targeted runs + merged `runtime-edges.json` in `sspc-behaviors` (huge win on weaker/local models, richer test suite on frontier models), and **tighten `sspc-change-close` so it only re-runs the full BDD suite if the last run was targeted or if files changed since the last full pass** — avoiding the redundant double full-suite run on fast frontier models.

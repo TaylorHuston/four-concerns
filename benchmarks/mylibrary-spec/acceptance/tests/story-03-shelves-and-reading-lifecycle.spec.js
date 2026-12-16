@@ -90,13 +90,21 @@ async function getShelfStatusSelect(page) {
 }
 
 async function openShelfControl(page) {
-  let select = await getShelfStatusSelect(page)
-  if (select) return select
-
   const addButton = page
     .getByRole('main')
     .getByRole('button', { name: /add to (?:my )?(?:shelf|library)|track|shelve/i })
     .first()
+
+  await expect
+    .poll(async () => {
+      if ((await getShelfStatusSelect(page)) !== null) return true
+      return (await addButton.count()) > 0 && (await addButton.isVisible())
+    })
+    .toBe(true)
+
+  let select = await getShelfStatusSelect(page)
+  if (select) return select
+
   if ((await addButton.count()) > 0 && (await addButton.isVisible())) {
     await addButton.click()
   }
