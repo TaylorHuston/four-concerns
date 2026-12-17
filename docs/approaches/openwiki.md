@@ -1,31 +1,28 @@
 # OpenWiki
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** LLM-Compiled Codebase Wiki with Source Citations
-- **Links:** [GitHub (`langchain-ai/openwiki`)](https://github.com/langchain-ai/openwiki)
-- **Evidence basis:** **Documentation & source inspection** *(inspected source checkout + technical writeups; not benchmarked end-to-end)*
+- **Category** · Generated documentation with source citations
+- **Sources** · [GitHub (`langchain-ai/openwiki`)](https://github.com/langchain-ai/openwiki)
+- **Evidence** · November 2026 review of LangChain engineering material and inspection of a local `langchain-ai/openwiki` checkout.
 
-## Overview
+OpenWiki uses coding agents to turn a repository into linked Markdown pages. Claims cite source ranges and content hashes. Its `locate` and `expand` tools help a reader move between an explanation and the underlying code.
 
-**OpenWiki** is a local-first CLI and MCP-capable tool that uses coding agents to compile a repository into linked Markdown wiki pages where architectural and feature claims cite exact source file line ranges and content hashes, backed by a lightweight citation graph (`locate` and `expand` tools) and incremental staleness detection when underlying source lines change.
+## How it fits
 
-## Four Concerns Mapping
-
-| Concern | Coverage | Notes |
+| Concern | Role | How it works |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | **Partial (reverse-engineered from code)** | Generates readable feature and module summaries from the codebase, which helps onboarding—though bottom-up summarization from code cannot tell whether current code behavior is intended or a bug. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | **Primary (citation-anchored prose + graph)** | Links prose architectural explanations to exact source line ranges and content hashes, exposing model-free local search and citation traversal via MCP. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | **Not addressed** | Read-only orientation layer; does not structure pre-coding behavioral deltas. |
-| **[4. Change Execution](../05-Change-Execution.md)** | **Post-change staleness detection** | Content-hash tracking deterministically flags which wiki claims went stale after source lines changed so pages can be incrementally refreshed. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | — | A generated summary describes what the code appears to do. A product owner still has to decide whether that behavior is correct. |
+| [Implementation Truth](../03-Implementation-Truth.md) | Primary | Source citations connect architectural explanations to specific lines. Readers can follow those references without regenerating the prose. |
+| [Change Proposal](../04-Change-Proposals.md) | — | The wiki helps with orientation. It doesn’t record a proposed change in behavior. |
+| [Change Execution](../05-Change-Execution.md) | Supporting | Changes to cited source can flag pages for review after an edit. |
 
-## Strengths & Trade-offs
+## Strengths and limits
 
-- **Where it shines:** Directly attacks the biggest weakness of prose `architecture.md` docs—silent rot—by tethering every statement to hashed source line ranges so drift is detected mechanically when code moves or changes.
-- **Where it stops or couples concerns:** A matching source hash only proves the cited lines have not changed, not that the LLM's prose claim was accurate to begin with or that an indirect dependency elsewhere did not alter runtime behavior; reverse-engineering docs from code also blurs Implementation Truth with Behavioral Truth.
-- **Complements well with:** Human-authored, executable Behavioral Truth ([BDD](bdd-cucumber.md)) so product intent comes from humans while OpenWiki handles bottom-up subsystem orientation.
+A developer can begin with a subsystem explanation and inspect the cited code when a detail matters. Checking a hash tells you whether the cited text changed. An unchanged passage may still be wrong if the original summary misread the code or another dependency changed.
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+Pair the wiki with [accepted behavior examples](bdd-cucumber.md) to distinguish observed implementation from product intent.
 
-- **Based on documentation, technical articles, & source inspection:** Reviewed LangChain's OpenWiki engineering posts/videos and inspected a local checkout of `langchain-ai/openwiki` (November 2026).
-- **Not yet tested hands-on on project apps:** OpenWiki has **not** been run to generate or maintain a wiki across multi-story changes on [`benchmarks/`](../../benchmarks/) targets yet, so LLM generation/refresh token costs and false-positive staleness rates in daily development remain untested firsthand.
+## What remains untested
+
+The [benchmark](../../benchmarks/) hasn’t measured generation cost, refresh effort or how frequently citation checks flag pages that still read correctly.

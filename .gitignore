@@ -1,6 +1,5 @@
 # Nested solution repositories (each has its own git repo)
-/solutions/*
-!/solutions/README.md
+/solutions
 
 # Isolated benchmark implementation repositories (each has its own git repo)
 /benchmarks/*/implementations/*

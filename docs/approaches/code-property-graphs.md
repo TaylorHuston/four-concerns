@@ -1,31 +1,28 @@
 # Code Property Graphs (Joern)
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** Static Program Analysis Graph
-- **Links:** [Joern (`joern.io`)](https://joern.io) · [GitHub (`joernio/joern`)](https://github.com/joernio/joern)
-- **Evidence basis:** **Documentation & literature review only** *(not installed or executed on project apps)*
+- **Category** · Static program analysis
+- **Sources** · [Joern (`joern.io`)](https://joern.io) · [GitHub (`joernio/joern`)](https://github.com/joernio/joern)
+- **Evidence** · September to November 2026 review of Joern documentation, code property graph literature and research on code graphs for language models.
 
-## Overview
+A code property graph combines an abstract syntax tree, a control flow graph and a program dependence graph. A tool such as Joern lets a developer query how statements, branches and data dependencies relate to one another.
 
-A **Code Property Graph (CPG)**—popularized by **Joern** for security and vulnerability research—merges three classic compiler representations into one queryable property graph: the **Abstract Syntax Tree (AST)**, **Control Flow Graph (CFG)**, and **Program Dependence Graph (PDG)**. Functions, statements, variables, and call sites become nodes connected by syntax, control-flow, and data-dependency edges.
+## How it fits
 
-## Four Concerns Mapping
-
-| Concern | Coverage | Notes |
+| Concern | Role | How it works |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | **Not addressed** | Extracted purely from source code with no concept of user-facing outcomes or intended business rules. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | **Primary (intra-language control & data flow)** | Mechanically builds a deep graph of syntax, call chains, branching paths, and data dependencies across files. Coverage and precision depend on each language frontend and still stop at unmodeled HTTP, RPC, or SQL boundaries. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | **Not addressed** | Can answer upstream/downstream reachability queries during scoping, paired with an external behavioral proposal layer. |
-| **[4. Change Execution](../05-Change-Execution.md)** | **Optional post-edit analysis** | Can run structural or taint/reachability checks after edits; does not perform code changes or spec reconciliation. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | — | The graph describes source relationships. Product intent comes from elsewhere. |
+| [Implementation Truth](../03-Implementation-Truth.md) | Primary | Follow calls, branch conditions and modeled data dependencies within the coverage of the language frontend. |
+| [Change Proposal](../04-Change-Proposals.md) | — | A developer can investigate a proposed change using reachability queries. |
+| [Change Execution](../05-Change-Execution.md) | Supporting | After an edit, rerun a structural check to see whether a relevant path changed. |
 
-## Strengths & Trade-offs
+## Strengths and limits
 
-- **Where it shines:** Goes deeper than AST-only or symbol-reference indexes by capturing actual control-flow and data-flow dependencies (for example, tracing how a value flows through transformations to a sink).
-- **Where it stops or couples concerns:** Heavy setup and query learning curve (Scala-based Joern DSL) compared to lightweight AST/LSP tools; static analysis over- or under-approximates dynamic dispatch and cross-service HTTP/database boundaries; has zero awareness of Behavioral Truth.
-- **Complements well with:** High-assurance codebases needing deep static data-flow reachability underneath a separate Behavioral Truth and cross-boundary contract map.
+When a reference list is too broad, data flow can help distinguish functions that use a value from functions that only pass it along. This requires a suitable language frontend and familiarity with Joern’s query language.
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+Dynamic dispatch, service calls and database operations can interrupt the modeled path. Compare specific cases with [runtime observations](runtime-observation.md).
 
-- **Based on documentation & academic/industry literature:** Reviewed CPG papers, Joern documentation, and recent LLM + code-graph research while exploring Implementation Truth designs (September–November 2026).
-- **Not tested hands-on:** Joern has **not** been installed or run against an application or [`benchmarks/`](../../benchmarks/) target in this project.
+## What remains untested
+
+This project hasn’t run Joern against the [benchmark](../../benchmarks/). Setup cost and the accuracy of cross-module results remain unmeasured.

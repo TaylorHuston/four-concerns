@@ -1,31 +1,28 @@
 # GitHub Spec Kit
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** LLM Spec Workflow
-- **Links:** [GitHub (`github/spec-kit`)](https://github.com/github/spec-kit)
-- **Evidence basis:** **Documentation review only** *(not installed or executed end-to-end)*
+- **Category** · Specification workflow for coding agents
+- **Sources** · [GitHub (`github/spec-kit`)](https://github.com/github/spec-kit)
+- **Evidence** · November 2026 documentation review covering existing projects, spec persistence and project history.
 
-## Overview
+GitHub Spec Kit scaffolds feature directories and branches. A developer can clarify the outcome before choosing a technical design, then ask the agent to split that design into tasks.
 
-**GitHub Spec Kit** (`Specify`) is GitHub's open-source toolkit for structured, spec-driven AI coding across multiple coding agents. It scaffolds numbered feature directories and branches with helper scripts, guiding work through sequential slash commands: `/speckit.specify` and `/speckit.clarify` (user outcomes and edge cases), `/speckit.plan` (tech stack and feature design), and `/speckit.tasks`, `/speckit.analyze`, and `/speckit.implement` (ordered task breakdown and agent execution).
+## How it fits
 
-## Four Concerns Mapping
-
-| Concern | Coverage | Notes |
+| Concern | Role | How it works |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | **Partial (per-feature specs)** | `/speckit.specify` captures clear user scenarios and acceptance criteria per feature, and Spec Kit's docs explicitly discuss historical, living, and reconciled spec strategies—though numbered per-feature folders do not automatically enforce one unified, code-free behavioral baseline as later features modify earlier ones. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | **Partial (per-feature plans)** | `/speckit.plan` produces feature-scoped technical design docs; Spec Kit itself does not extract or check a repository-wide function, contract, or schema map. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | **Primary (feature-scoped)** | `/speckit.specify` + `/speckit.clarify` focus cleanly on *what* is being built and surface ambiguities before `/speckit.plan` introduces technical architecture. Supports both greenfield and brownfield work. |
-| **[4. Change Execution](../05-Change-Execution.md)** | **Bundled default pipeline** | `/speckit.tasks` and `/speckit.implement` decompose the plan into ordered tasks and execute them. Artifacts are plain Markdown so manual coding is possible, though post-change baseline reconciliation is not mechanically enforced. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | Partial | Feature specs contain scenarios and acceptance criteria. The documentation discusses historical, living and reconciled spec strategies. |
+| [Implementation Truth](../03-Implementation-Truth.md) | Partial | `/speckit.plan` records a technical design for the feature. Exploring current code across features requires other tools. |
+| [Change Proposal](../04-Change-Proposals.md) | Primary | `/speckit.specify` and `/speckit.clarify` give the team a chance to resolve user-facing questions before planning. |
+| [Change Execution](../05-Change-Execution.md) | Primary | `/speckit.tasks`, `/speckit.analyze` and `/speckit.implement` support task breakdown, review and implementation. |
 
-## Strengths & Trade-offs
+## Strengths and limits
 
-- **Where it shines:** Explicit separation between `/specify` (what + clarification flags) and `/plan` (how) inside a feature cycle is cleaner than jumping straight into a single `PLAN.md`, and official guidance explicitly covers adopting Spec Kit on existing brownfield projects.
-- **Where it stops or couples concerns:** Organizing specs as numbered per-feature directories risks the "10-Change Accretion" problem unless teams actively reconcile older feature specs; lacks a mechanical Implementation Truth map for discovering cross-cutting blast radius before `/plan`.
-- **Complements well with:** Executable acceptance suites ([BDD](bdd-cucumber.md)) and mechanical code maps ([SourceSpec](sourcespec.md), [SCIP](scip.md), [Serena](serena.md)) so `/speckit.plan` does not rely on blind repo search.
+The separation between specifying and planning lets a reviewer focus on the intended behavior first. Numbered feature directories also preserve a useful history of decisions.
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+When the tenth feature changes the first, decide where a reader should look for the current rule. [Executable examples](bdd-cucumber.md) can check it, and a code map can help find affected paths.
 
-- **Based on documentation review:** Directly reviewed official `github/spec-kit` documentation (including its existing-projects adoption guide, persisting-specs guide, and project history) in November 2026.
-- **Not yet tested hands-on:** No Spec Kit workflow has been executed on an application or [`benchmarks/`](../../benchmarks/) target yet.
+## What remains untested
+
+This project hasn’t run Spec Kit against [MyLibrary](../../benchmarks/mylibrary-spec/) or compared its documented strategies for keeping existing specifications current.

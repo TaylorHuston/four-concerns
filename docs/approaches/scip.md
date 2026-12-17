@@ -1,31 +1,28 @@
 # SCIP / LSIF
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** Compiler-Backed Code Intelligence Index
-- **Links:** [GitHub (`sourcegraph/scip`)](https://github.com/sourcegraph/scip)
-- **Evidence basis:** **Specification & documentation review only** *(earlier local graph spike stopped before SCIP indexing)*
+- **Category** · Portable code intelligence index
+- **Sources** · [GitHub (`sourcegraph/scip`)](https://github.com/sourcegraph/scip)
+- **Evidence** · July and November 2026 review of the protocol, symbol format and language indexers.
 
-## Overview
+The Sourcegraph Code Intelligence Protocol (SCIP) defines a portable index format. A language indexer writes symbol information to an `index.scip` file. Tools can then look up definitions, references and implementations without keeping a language server running.
 
-**SCIP** (*Sourcegraph Code Intelligence Protocol*, successor to JSON-based **LSIF**) is a portable Protobuf index format (`index.scip`) produced by compiler-backed language indexers (`scip-typescript`, `scip-python`, `scip-go`, `rust-analyzer`). It records exact symbol definitions, cross-file references, interface implementations, and type documentation using human-readable, globally unique symbol strings.
+## How it fits
 
-## Four Concerns Mapping
-
-| Concern | Coverage | Notes |
+| Concern | Role | How it works |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | **Not addressed** | Indexes source symbols and type relationships with no concept of user-facing behaviors. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | **Primary (intra-language symbol & reference graph)** | Deterministic, compiler-verified definitions, references, and interface implementations across files and packages—avoiding both the ambiguity of lexical/regex search and the startup statefulness of a live LSP daemon. Stops at HTTP, RPC, queue, and SQL boundaries. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | **Not addressed** | Supplies exact symbol reference data when scoping changes, paired with an external spec layer. |
-| **[4. Change Execution](../05-Change-Execution.md)** | **Fast batch re-indexing** | Indexers can run in CI or locally after edits to refresh the symbol graph deterministically. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | — | The index describes symbols and references. It has no record of accepted user outcomes. |
+| [Implementation Truth](../03-Implementation-Truth.md) | Primary | Language indexers such as `scip-typescript` and `scip-python` resolve references across files and packages. |
+| [Change Proposal](../04-Change-Proposals.md) | — | The team can use symbol references to investigate a separate proposal. |
+| [Change Execution](../05-Change-Execution.md) | Supporting | Re-indexing refreshes the available references after changes. The team owns verification. |
 
-## Strengths & Trade-offs
+## Strengths and limits
 
-- **Where it shines:** Compiler-level accuracy (resolving overloaded names, imports, and interface implementations that trip up `tree-sitter` heuristics) serialized into one fast, portable file (`index.scip`) without keeping a language server running.
-- **Where it stops or couples concerns:** Coverage depends on per-language SCIP indexers and clean project builds; static symbol references are not a complete runtime dependency graph and cannot see across HTTP endpoints, database tables, or environment-driven wiring; has no link to Behavioral Truth on its own.
-- **Complements well with:** Cross-boundary and behavior-binding maps (such as [SourceSpec](sourcespec.md)): SCIP can supply automatic intra-language `fn ↔ fn` reference edges underneath curated or runtime-traced entry points.
+Type information can distinguish unrelated symbols that share a name. The precision and coverage depend on the language indexer, the project’s build configuration and the age of the index.
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+An HTTP request can connect two services without a shared symbol. Use contracts or [runtime observations](runtime-observation.md) to investigate those connections.
 
-- **Based on specification & documentation review:** Studied the SCIP protocol, symbol format, and language-indexer ecosystem during July and November 2026 code-graph research.
-- **Not yet tested hands-on:** An earlier July 2026 local code-graph spike was shelved during SQLite bootstrap before integrating `scip-typescript` or testing agent query usefulness on a real change.
+## What remains untested
+
+An earlier local experiment stopped during SQLite setup before integrating `scip-typescript`. No [benchmark](../../benchmarks/) has measured the effect on navigation time or missed dependencies here.

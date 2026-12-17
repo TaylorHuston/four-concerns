@@ -1,64 +1,76 @@
-# 03 — Implementation Truth
+# 03 · Implementation Truth
 
-## What It Is
+Implementation Truth is a navigable account of how the current software works. It connects entry points, functions, data, configuration and tests to each other and, where possible, to [accepted behavior](02-Behavioral-Truth.md).
 
-**Implementation Truth** is a navigable, verifiable map of how the software actually works: its functions, modules, boundary contracts (HTTP, RPC, events), data models, automated tests, and the bidirectional links tying those pieces back to [Behavioral Truth](02-Behavioral-Truth.md).
+A useful map gives you a place to start reading and a way to check what you find. It should also show where the evidence runs out.
 
-Where Behavioral Truth optimizes for human judgment, Implementation Truth optimizes for **fast, high-precision navigation and blast-radius discovery** by both engineers and coding agents. Without a map, humans lose hours mentally tracing execution across files, and coding agents burn millions of tokens grepping the repository from scratch on every session.
+## MyLibrary from the shelf to the annual goal
 
-Implementation Truth is an index and structural map, not a second copy of the source code and not proof on its own that the implementation is bug-free.
+You’re reviewing the reread change. The shelf lets a reader correct a mistake or record another attempt. How can you tell whether those actions leave different histories?
 
-## Common Approaches & Where They Fall Short
+Here’s how to follow the [completed benchmark implementation](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/tree/c41fe7d73761b182122b18302ec4cb08f3869484). The links point to one revision so you can check each step.
 
-Existing ways to map a codebase include architecture diagrams (such as C4), compiled code wikis, Language Server Protocols (LSP) and compiler indexes (SCIP), static Code Property Graphs, and runtime traces. While they are helpful, giving you some guidance once you know where in the codebase to start from, three recurring limitations keep any single one of those from solving the whole problem alone:
+1. Start with the [reread scenarios](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/blob/c41fe7d73761b182122b18302ec4cb08f3869484/features/re-reads.feature#L4-L15). A correction edits the current read. A reread adds a session.
+2. Follow the [two routes](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/blob/c41fe7d73761b182122b18302ec4cb08f3869484/server/catalog.ts#L97-L100). Updating the shelf calls `saveShelf`. Adding a session calls `addReadSession`.
+3. Both handlers use [`writeShelf`](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/blob/c41fe7d73761b182122b18302ec4cb08f3869484/server/shelf.ts#L115-L171). The operation determines whether the app updates an existing session or creates one.
+4. Check how the [annual goal](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/blob/c41fe7d73761b182122b18302ec4cb08f3869484/server/library.ts#L71-L79) counts sessions. The [yearly statistics](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/blob/c41fe7d73761b182122b18302ec4cb08f3869484/server/reading-stats.ts#L9-L36) use the same filter for finishes, then group ratings by book.
 
-1. **Not mapped back to user behaviors.** Knowing that `Function A` calls `Function B` does not tell you which user-facing capability breaks if `Function B` changes, or where to start looking when a user reports a broken workflow.
-2. **Manual upkeep rots quickly.** Hand-drawn diagrams and hand-written `architecture.md` files are better than nothing on day one, yet anything maintained purely by human discipline starts drifting as soon as the next pull request lands. Programmatically extracted and deterministically verified code maps should always be strongly preferred over passive prose.
-3. **Cross-boundary blind spots.** A codebase looks like a graph of functions on the surface, but real behavior crosses boundaries that static single-language tools cannot easily see across. An LSP or AST parser is great at tracing calls inside one language; it is much worse at seeing that a frontend button triggers an HTTP endpoint, which updates a database column, which changes the behavior of a downstream background job. Configuration, database state, external services, and concurrency all shape what actually runs.
+You can now explain why an edit to one handler could change a reader’s goal, even if nobody touched the goal page. You also know where to check whether the two totals agree.
 
-### Combining Static Extraction, Semantic Glue, and Runtime Tracing
+## Follow a change in the other direction
 
-Static analysis and runtime observation answer complementary questions. Static extraction shows structural definitions and possible relationships; traces, logs, and per-test coverage show what actually ran under specific inputs. Neither view is complete by itself: a runtime trace does not prove an unobserved path is impossible, and executing a line of code does not prove its output is right.
+Start with the field `Book.pageCount`. Before changing how missing page counts work, find the rules you might break. These results come from running two [SourceSpec](approaches/sourcespec.md) queries against the revision above with browser observations from the benchmark.
 
-A practical Implementation Truth layer combines:
+```bash
+sourcespec inspect Book.pageCount
+sourcespec impact Book.pageCount --all
+```
 
-- **Derived, auto-refreshing local graphs** extracted mechanically from compilers, ASTs, schemas, Gherkin parsers, and test runners into a gitignored local cache—avoiding the diff noise and ID-reconciliation churn of committing generated YAML inventories into Git.
-- **Explicit edge provenance & hub summarization** so every link states how it was derived (static AST, static HTTP, Gherkin match, or observed runtime HTTP) and high-fan-out hub endpoints do not drown out specific blast-radius paths.
-- **Runtime-assisted behavior linking** where practical—for example, recording per-scenario HTTP requests during browser BDD runs so `Behavior → Endpoint → Function → Table` links are captured mechanically across network boundaries instead of typed by hand.
-
-Implementation Truth is also **scale-proportional**: on a small codebase (~2–3k LOC), direct file inspection paired with executable BDD tests is often cheaper than running an indexer on every trivial edit. Mechanical graph and impact queries earn their keep as shared tables, route handlers, and cross-feature invariants grow.
-
----
-
-## Evaluating Solutions
-
-### Requirements & Litmus Tests
-
-| Requirement | Litmus Test & Pass Criteria |
+| Query | What it found |
 | --- | --- |
-| **Bidirectional Traversability:** Supports top-down lookup (`behaviorId → entry points, domain logic, data models, tests`) and bottom-up blast radius (`changed symbol/column/schema → callers, tests, affected behaviorIds`). | **Bug Localization Hop Test:** Starting only from a user bug report and a Behavioral Truth ID, locate the exact handler, persistence logic, data model, and verifying test in **1 lookup (0 blind repo-wide greps)**. |
-| **Cross-Boundary Awareness:** Bridges serialization and layer boundaries where static import graphs stop (frontend call ↔ HTTP/RPC contract ↔ handler ↔ persistence schema). | **Cross-Boundary Rename Test:** Rename or change the type of a persisted field; Implementation Truth identifies every layer where that field appears (database schema, backend model, API contract, client type). |
-| **Fail-Closed Referential Integrity:** Every mapped symbol, contract, schema, test, and behavior link is deterministically verified against the current repository. | **Deleted/Renamed Symbol Test:** Rename an internal function or test without updating the map. The integrity check catches the broken reference with exact ID and location (**target: `100%` catch rate**). |
-| **Derived Local Index, Zero Catalog Churn:** Everything compilers, ASTs, test runners, or schemas know deterministically is extracted into an auto-refreshing local cache rather than hand-typed or committed as noisy generated YAML. | **Zero-Reconciliation-Churn Test:** Rename or move 20 internal functions or test steps. The derived index refreshes automatically with **0 lines of committed catalog diff** and **0 manual ID remaps**. |
-| **Public-Surface Completeness Guardrail:** Detects newly added external boundaries or tests that have not yet been connected to the map. | **Unmapped Public Surface Test:** Add a new public route, operation, table, or end-to-end test; the check flags it as unmapped until connected or explicitly scoped out. |
-| **Epistemic Honesty & Context Efficiency:** Distinguishes verified mechanical facts, curated links, and unmapped gaps; surfaces the 3–5 relevant files/ranges rather than forcing 50-file reads. | **False-Confidence Test:** When an indirect consumer (dynamic dispatch, external webhook, unindexed client) is outside the map, Implementation Truth makes that boundary explicit instead of claiming complete call-graph coverage. |
+| `inspect` | Two readers of the field, `writeShelf` and `loadReadingStats` |
+| `impact --all` | Four candidate rules covering five scenarios, all in `yearly-reading-stats.feature` |
 
-### Core Query & Verification Capabilities
+The second result missed an important use. The [shelf rule](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/blob/c41fe7d73761b182122b18302ec4cb08f3869484/features/personal-reading-shelves.feature#L59-L69) limits progress to the book’s length. A reader can enter a percentage when the length is unknown. The [validation code](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62/blob/c41fe7d73761b182122b18302ec4cb08f3869484/server/shelf.ts#L92-L101) uses that same field.
 
-Any Implementation Truth setup—whether one tool or several composed together—should be able to answer four questions:
+A deterministic lookup can return the same incomplete answer every time. Compare the list of readers with the behaviors you found. Investigate any reader whose path stops short of a rule. In SourceSpec, `--all` expands grouped results. It can’t recover a missing link. A fresh checkout without recorded browser requests may also yield different results.
 
-1. **Inventory Resolution:** What implementation nodes (functions, modules, external operations, data models, tests) exist, and where do they live in the repo?
-2. **Top-Down Trace (`behaviorId → implementation`):** Given a behavior ID from Behavioral Truth, which operations, functions, data models, and tests implement and verify it—and how was that link established (explicit map, static call graph, runtime trace, or hybrid)?
-3. **Bottom-Up Impact (`changed files/nodes → blast radius`):** Given a set of modified files or symbols, which behavior IDs, operations, data models, and tests are affected, and which touched files are unmapped?
-4. **Integrity Check:** After refreshing mechanical inventories, are there any broken references, unmapped public surfaces, or out-of-date catalogs?
+## Help a developer get their bearings
 
-### Composable Implementation Families
+Someone maintaining an application written largely by agents may recognize the screens and know very little about the code behind them. A list of hundreds of functions gives that person another search problem. Start with the parts they recognize and let them follow one interaction at a time.
 
-Because no single static or dynamic technique sees across every boundary, Implementation Truth works best as a composable layer:
+For MyLibrary, the useful explanation is that the shelf records attempts, the goal counts finishes and the average counts distinct rated books. Once you know that, you can predict what should happen when a reader finishes the same book twice. Links to the relevant functions and tests let you check your prediction.
 
-| Implementation Family | Examples | How It Contributes | Best Role in the Stack |
-| --- | --- | --- | --- |
-| **Derived Behavior ↔ Code Graph (Local Cache)** | AST/schema/Gherkin extractors + optional runtime HTTP bridge | Mechanically builds a gitignored local graph connecting `.feature` rules, tests, HTTP routes, functions, and tables with explicit provenance and hub summarization. | **Zero-churn local index** for bidirectional `inspect` and reverse `impact` queries without committed catalog diffs. |
-| **Live Compiler / LSP / SCIP Graph** | SCIP / Sourcegraph, LSP servers, Tree-sitter | Queries intra-language call chains and type references on demand. | **Automatic intra-language call-edge provider** so internal helpers do not need manual listing. |
-| **Runtime Trace / Per-Test Coverage** | Per-scenario coverage snapshots, OpenTelemetry spans, AppMap | Records which functions, endpoints, and queries execute during a scenario's action and verification phases. | **Automatic behavior-to-code discovery & verification**, catching dynamic dispatch and proving exercised paths. |
-| **Architectural / Module Boundary Graph** | Monorepo package graphs (Nx, Turborepo), C4/Structurizr, dependency linters | Maps coarse package and service dependencies. | **Coarse-grained starting layer** for large monorepos before fine-grained maps exist. |
+### How to test whether the map helps
+
+Give developers unfamiliar with an application the same revision and a bounded question. For example, ask what would change if readers could record page progress without a known book length. Have one group use ordinary search and source inspection, and give the other group the map as well.
+
+Ask each developer to explain the path, name the affected behaviors and propose checks before editing. Compare their answers against the source, tests and an independently reviewed change. Record time, missed dependencies, false leads and help needed. Count setup and maintenance separately.
+
+This is a proposed experiment. The [MyLibrary runs](../benchmarks/mylibrary-spec/SUMMARY.md) measured agent work. They didn’t measure how quickly a developer understood an unfamiliar codebase. Token usage alone can’t answer that question.
+
+## Choose evidence for each link
+
+| Evidence | What you can learn | What to check next |
+| --- | --- | --- |
+| [Architecture diagram](approaches/c4-model.md) | Which systems and modules should interact | Whether the deployed system still follows that design |
+| [Compiler index](approaches/scip.md) or [language server](approaches/serena.md) | Definitions, references and calls the tool can resolve | Dynamic dispatch, generated code and calls across services |
+| Routes, schemas and contracts | Which requests and data shapes the software accepts | Which clients depend on them and how the app uses the data |
+| [Runtime observation](approaches/runtime-observation.md) | Which requests or functions ran during a particular interaction | What the test asserted, what ran in the background and which cases went untested |
+| A reviewed link between a rule and a test | Why someone believes the test covers that rule | Whether the assertion still checks the promised outcome |
+
+On a small project you may be able to answer these questions by reading a handful of files. As the connections get harder to follow, automate the lookups you repeat. Regenerate facts you can derive from code. Keep human explanations for decisions and relationships the tools can’t infer.
+
+## Evaluate a solution
+
+| Test | What to look for |
+| --- | --- |
+| Human comprehension | Can a new developer explain an unfamiliar workflow, its dependencies and its tests? Measure time and accuracy. |
+| Navigation in both directions | Start with a bug report and locate the handler, data and relevant check. Start with a field and identify candidate behaviors. Record misses and false leads. |
+| Cross-boundary lookup | Rename a field that crosses an API. Which storage, server and client references does the tool find? |
+| Broken links | Rename a referenced function. The map should refresh derived links and report unresolved manual ones. |
+| Maintenance | Move twenty helpers. Count manual repairs, review effort and unrelated changes to generated files. |
+| Unmapped behavior | Add a public route. Can a reviewer see that it has no known behavior or test, or that it falls outside the tool’s scope? |
+| Uncertainty | For an indirect caller, can the reader distinguish a possible call, an observed request and a verified outcome? |
+
+Next · [Change Proposals](04-Change-Proposals.md)

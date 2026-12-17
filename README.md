@@ -31,11 +31,10 @@ The four concerns split along two axes: **what vs. how**, and **current baseline
 ## Repository Layout
 
 - `docs/`: Public documentation for the model and how to evaluate solutions for each concern:
-  - [01 — Concept & Overview](docs/01-Concept.md)
-  - [02 — Behavioral Truth](docs/02-Behavioral-Truth.md)
-  - [03 — Implementation Truth](docs/03-Implementation-Truth.md)
-  - [04 — Change Proposals](docs/04-Change-Proposals.md)
-  - [05 — Change Execution](docs/05-Change-Execution.md)
+  - [01 · Four Concerns](docs/01-Concept.md)
+  - [02 · Behavioral Truth](docs/02-Behavioral-Truth.md)
+  - [03 · Implementation Truth](docs/03-Implementation-Truth.md)
+  - [04 · Change Proposals](docs/04-Change-Proposals.md)
+  - [05 · Change Execution](docs/05-Change-Execution.md)
   - [Approaches](docs/approaches/README.md): How existing workflows, tools, and documentation formats map onto the Four Concerns.
-- `solutions/`: Standalone repositories for solutions, tools, and experiments explored under this model (gitignored here; each manages its own Git history).
-- `benchmarks/`: Method-agnostic application specs (such as [MyLibrary](benchmarks/mylibrary-spec/)) for testing different workflows and tools against the same requirements.
+- `benchmarks/`: Method-agnostic application specs (such as [MyLibrary](benchmarks/mylibrary-spec/) and its [benchmark summary](benchmarks/mylibrary-spec/SUMMARY.md)) for testing different workflows and tools against the same requirements.

@@ -1,31 +1,28 @@
 # CodeQL
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** Relational Semantic Code Database & Query Engine
-- **Links:** [CodeQL (`codeql.github.com`)](https://codeql.github.com) · [GitHub (`github/codeql`)](https://github.com/github/codeql)
-- **Evidence basis:** **Documentation review only** *(not evaluated hands-on as a codebase-navigation index)*
+- **Category** · Semantic code database and query language
+- **Sources** · [CodeQL (`codeql.github.com`)](https://codeql.github.com) · [GitHub (`github/codeql`)](https://github.com/github/codeql)
+- **Evidence** · November 2026 review of documentation and static analysis comparisons. No project database was built for this assessment.
 
-## Overview
+CodeQL extracts information from a codebase into a database. Developers use its query language, QL, to examine syntax, types, calls and data flow. Query results depend on which files, languages and framework relationships the extractor and libraries understand.
 
-**CodeQL** (developed by Semmle, now part of GitHub) extracts a codebase during build or parsing into a relational snapshot database containing AST nodes, type hierarchies, call graphs, control flow, and local/global data flow, queried with an object-oriented logic programming language (`QL`).
+## How it fits
 
-## Four Concerns Mapping
-
-| Concern | Coverage | Notes |
+| Concern | Role | How it works |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | **Not addressed** | Models code semantics and security invariants, not user-facing stories or product behavior. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | **Primary (deep static semantic database)** | Provides compiler-grade type hierarchy, call-graph, and taint/data-flow queries across a repository, within the coverage of its language extractors and framework models. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | **Not addressed** | Can answer custom impact queries if authored in QL, without any product-change proposal model. |
-| **[4. Change Execution](../05-Change-Execution.md)** | **CI / PR verification gate** | Widely used in CI to enforce structural rules and catch security/data-flow regressions after code changes are written. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | — | The database records code facts. The team supplies accepted product rules. |
+| [Implementation Truth](../03-Implementation-Truth.md) | Primary | Queries can relate types and calls across files and follow modeled data dependencies. |
+| [Change Proposal](../04-Change-Proposals.md) | — | An impact query can inform a proposal. It doesn’t define the requested outcome. |
+| [Change Execution](../05-Change-Execution.md) | Supporting | Teams can run queries during review or continuous integration to check for specific regressions. |
 
-## Strengths & Trade-offs
+## Strengths and limits
 
-- **Where it shines:** Expressive logic queries over compiler-accurate types, call graphs, and multi-hop data flow, backed by mature extractors for mainstream languages.
-- **Where it stops or couples concerns:** Database extraction is slow for rapid inner-loop agent edits, writing custom `QL` queries has a steep learning curve, licensing restricts certain commercial uses outside GitHub, and cross-service/database hops still require custom framework modeling.
-- **Complements well with:** CI security and architectural invariant gates during Change Execution, while lighter tools ([SCIP](scip.md), [Serena](serena.md), [SourceSpec](sourcespec.md)) handle fast inner-loop navigation.
+A reusable query can check the same architectural condition across many changes. Creating the database and writing a query both take effort. A developer looking for one immediate caller may prefer a [language server](serena.md).
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+Check whether the relevant libraries model the framework boundary before relying on a negative result.
 
-- **Based on documentation review:** Evaluated conceptually from CodeQL documentation and static-analysis comparisons (November 2026).
-- **Not tested hands-on for agent navigation:** No custom CodeQL databases or `QL` blast-radius queries have been built or tested on [`benchmarks/`](../../benchmarks/) targets here.
+## What remains untested
+
+The [benchmark](../../benchmarks/) hasn’t tested custom QL queries for change impact, measured extraction time or compared results with ordinary source navigation.

@@ -1,31 +1,30 @@
-# <Approach Name>
+# Approach name
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** *(e.g., Spec Workflow / LSP Retrieval / Static Analysis / Architecture Modeling)*
-- **Links:** *(Repository / documentation URL)*
-- **Evidence basis:** *(Built & tested in-project / Hands-on spike + docs review / Source inspection / Documentation review only)*
+- **Category** · Name the type of tool, workflow or technique.
+- **Sources** · Link to the repository, specification or documentation reviewed.
+- **Evidence** · Identify hands-on use, source inspection or documentation review. Include the version, revision or review date when available.
 
-## Overview
+Explain the problem a developer brings to this approach and what the developer gets back. Distinguish the tool’s capabilities from the way a particular team used it.
 
-One short paragraph on what this approach is, the problem it aims to solve, and how it works in practice without marketing fluff.
+## How it fits
 
-## Four Concerns Mapping
+Use the [index labels](README.md) consistently. Give an example or limit for each role.
 
-| Concern | Coverage | Notes |
+| Concern | Role | What to examine |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | *(Primary / Partial / Not addressed)* | How (or whether) it represents current user-facing behavior, and whether that representation is passive prose or programmatically verified. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | *(Primary / Partial / Not addressed)* | How (or whether) it maps code structure, cross-boundary links, and behavior-to-code traceability, and how that map stays up to date. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | *(Primary / Partial / Not addressed)* | How changes are proposed, whether proposals stay behavioral or bundle file-level plans, and whether they are temporary. |
-| **[4. Change Execution](../05-Change-Execution.md)** | *(Primary / Partial / Not addressed)* | Whether execution is decoupled or tied to a specific loop, and how baselines are reconciled afterward. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | — | Where can a reviewer find accepted rules? Can they run the examples? |
+| [Implementation Truth](../03-Implementation-Truth.md) | — | Which dependencies can you follow? How do the links stay current? |
+| [Change Proposal](../04-Change-Proposals.md) | — | How does the team describe the change and what must stay the same? |
+| [Change Execution](../05-Change-Execution.md) | — | How does the team implement, verify and reconcile the result? |
 
-## Strengths & Trade-offs
+## Strengths and limits
 
-- **Where it shines:** ...
-- **Where it stops or couples concerns:** ...
-- **Complements well with:** ...
+Describe a task this approach helps with, where it falls short and what would fill that gap.
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+## Evidence and open questions
 
-- **Based on documentation / source review:** *(What docs, repos, or papers were reviewed, and when.)*
-- **Hands-on testing status:** *(Record concrete findings from real project usage or [`benchmarks/`](../../benchmarks/) runs—or state explicitly if this approach has not yet been executed hands-on.)*
+Link to the relevant [benchmark](../../benchmarks/) or sources. For a benchmark, identify the tested revision and setup, report the observed outcome and explain what the comparison leaves unresolved. If this is a documentation review, say what you haven’t tried.
+
+Add the page to the [index](README.md) using the same four roles.

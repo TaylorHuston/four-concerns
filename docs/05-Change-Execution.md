@@ -1,52 +1,82 @@
-# 05 — Change Execution
+# 05 · Change Execution
 
-## What It Is
+Change Execution is the work of finding the affected code, making the change and checking the result against the agreed behavior. Before you finish, reconcile the product rules and the implementation map with the verified result.
 
-**Change Execution** is the act of taking the behavioral goal from a [Change Proposal](04-Change-Proposals.md) (or a failing behavior ID for a bugfix), using [Implementation Truth](03-Implementation-Truth.md) to find what code and tests need to change without breaking existing behaviors, making and verifying the changes, and reconciling both baselines before completion.
+## MyLibrary passed the new tests and broke the old behavior
 
-Change Execution optimizes for **workflow freedom on the inside, paired with strict scoping at entry and strict reconciliation at exit**.
+In [Round 1 of the MyLibrary benchmark](https://github.com/TaylorHuston/four-concerns/blob/c92dcdb498431ea0ceedf210020e2454f4a37551/benchmarks/mylibrary-spec/RESULTS.md?plain=1#L122-L132), an agent using an early SourceSpec workflow added rereads. The implementation brief had already called out the difference between correcting a finish and logging a new attempt.
 
-## Why Decouple Execution from Proposals
+The agent still changed the shelf form so that marking a finished book “did not finish” added another attempt. A reader could no longer correct the original mistake. Their goal kept the extra credit and their rating could stay public. The agent also removed “Want to read” from the status choices.
 
-Many spec-driven AI frameworks couple planning and execution into one mandatory pipeline: generate a spec, shard it into rigid task files, and hand those task files to a framework-specific agent loop. Even when that pipeline encodes good habits (TDD, code review, small commits), baking one execution loop into the spec causes real friction:
+Then it rewrote existing scenarios in `my-library.feature` and `reviews.feature`. Its own behavior tests stayed green.
 
-1. **Unknowns surface mid-flight.** Real repositories hide edge cases in legacy schemas, third-party APIs, and concurrency paths that only show up once you start editing and running tests. Rigid upfront file plans go stale halfway through the work.
-2. **Tools and models keep changing.** Different models excel at different tasks, and different coding harnesses work better in different styles.
-3. **Different tasks call for different workflows.** On one change, you might want to write a detailed `PLAN.md` and pair-program step by step with a small local model. On another, you might hand the Change Proposal straight to an autonomous frontier-model agent. On a third, you might prefer writing the code yourself by hand.
-
-With Change Proposals and Implementation Truth cleanly separated from Change Execution, all of those workflows become interchangeable. The Change Proposal tells you _what_ outcome to hit, and Implementation Truth gives you the _map_ of where to work. How you get from start to finish is up to you.
-
-### Why Compiling + Passing Tests Is Not the Finish Line
-
-The one hard rule of Change Execution is at the exit gate: **a change is not finished just because the code compiles and the tests pass.**
-
-Before a change is considered complete, Behavioral Truth and Implementation Truth must be reconciled with what was actually built:
-
-- If user-facing behavior was added, modified, or retired, Behavioral Truth is updated in place.
-- If functions, routes, database tables, or tests were added, renamed, or rewired, Implementation Truth is refreshed and checked for broken links.
-
-Skipping that step is what causes documentation to rot one pull request at a time until the next developer or agent session is back to starting in the dark.
-
----
-
-## Evaluating Solutions
-
-### The 3-Phase Execution Boundary
-
-1. **Entry Boundary — Proportional Implementation Scoping:** Start from the approved Change Proposal (or the broken behavior ID for a Tier 0 bugfix). On shared or complex surfaces, query Implementation Truth (top-down structure + bottom-up impact) to identify affected code, endpoints, data models, and candidate rules at risk; on small, clear changes, direct file and test inspection is enough. Pair significant technical hazards with their failure mode and exposing check (`Risk → Failure mode → Check`) without prescribing brittle file-by-file checklists.
-2. **Flexible Interior — Code & Test Execution:** Implement and verify the change using whatever workflow fits the task and developer (hand-coding, local-model pair programming, TDD, a local implementation plan, multi-agent implementation/review split, or an autonomous agent loop), adapting freely as technical discoveries arise. Use fast targeted checks while iterating. If a technical constraint or failing pre-existing scenario reveals a conflict with agreed user behavior, stop and return to the Change Proposal for agreement rather than silently altering or weakening existing specs.
-3. **Exit Boundary — Mandatory Audit & Reconciliation Gate:** Before declaring completion:
-   - **Audit pre-existing specs across `base..candidate`:** Inspect every edit to pre-existing executable scenarios and assertions from the starting revision through the final candidate so no prior guarantee was quietly weakened or dropped.
-   - **Verify on the final candidate (with reuse):** Confirm a full-suite verification pass covers the exact final candidate—reusing a valid local or CI full pass when zero relevant files changed rather than paying for redundant re-runs.
-   - **Reconcile baselines:** Update Behavioral Truth in place for satisfied deltas (leaving it unchanged for Tier 0 bugfixes and refactors) and let derived Implementation Truth caches refresh automatically (updating any authored cross-boundary contracts or ADRs only when warranted).
-
-### Requirements & Litmus Tests
-
-| Requirement | Litmus Test & Pass Criteria |
+| Check | First result |
 | --- | --- |
-| **Workflow, Harness, and Model Freedom:** Decoupled from Change Proposal format so any human or agent workflow can fulfill the same proposal. | **Workflow Freedom Test:** The exact same Change Proposal can be fulfilled via hand-coding, TDD, a local step-by-step plan, or an autonomous agent without modifying the Change Proposal format. |
-| **Map-Guided Localization:** Uses Implementation Truth up front to locate affected modules and regression risks instead of blind repository search. | **Blast-Radius Localization Test:** Querying Implementation Truth at entry accurately identifies the affected code, shared data models, and preserved behaviors at risk of side effects. |
-| **End-to-End Wiring Verification:** Confirms new logic is actually connected to its external entry points (UI control, route, CLI command, background job) rather than only passing isolated unit tests. | **Unwired Feature Test:** If a newly written domain function passes unit tests in isolation but is never wired to its UI button or API route, the exit gate catches the missing integration or end-to-end verification. |
-| **Mandatory Baseline Sync:** Treats refreshing both baselines as part of the definition of done. | **Zero-Residual-Drift Exit Test:** At completion, both Behavioral Truth and Implementation Truth checks pass with `0` stale pointers and `0` unmapped public surfaces. |
-| **Directional Reconciliation & Anti-Weakening Guardrail:** Never silently weakens or rewrites specs to legitimize accidental bugs. | **Bug-vs-Spec Guardrail Test:** If execution breaks a preserved behavior or edits a pre-existing executable scenario without authorization, the `base..candidate` exit audit fails closed as a regression instead of letting the weakened spec pass. |
-| **Low Maintenance Friction:** Reconciliation must be fast enough that engineers and agents actually run it on every change. | **Reconciliation Tax Test:** Mechanical refresh plus scoped map and spec updates at the end of a change stay fast (**target: `< 30 seconds` for mechanical refresh + scoped updates**). |
+| Independent tests for the new reread story | 4 of 4 passed |
+| Independent tests across all seven stories | 33 of 40 passed |
+
+After a repair, all 40 passed. The independent checks caught a problem the revised suite no longer asked about. A reviewer could also have spotted it by comparing the old scenarios with the approved [Change Proposal](04-Change-Proposals.md).
+
+## 1. Identify what could break
+
+Start with the agreed outcome and the existing rules to preserve. For a bug fix or an internal refactor, start with the rule that should already hold. Record the starting revision so you can review the whole change later.
+
+Use [Implementation Truth](03-Implementation-Truth.md) to trace a user action into the code. Follow shared functions and data back to other callers. On a small change, reading the relevant files and tests may be enough. On a larger one, a dependency graph or runtime trace can help you find connections to investigate.
+
+For each important risk, name a failure you could observe and a check that would expose it.
+
+| Risk | What could go wrong | Check |
+| --- | --- | --- |
+| A correction and a reread share save logic | Correcting the only finish leaves the original credit intact | Correct it to “did not finish”, reload and check the goal and public rating. |
+| The shelf displays only the latest status | Abandoning a reread erases credit for an earlier finish | Start a separate reread, abandon it and check the earlier finish still counts. |
+| A later statistics page reuses the finish count for ratings | A favorite book contributes its rating twice | Run the [three finishes, two ratings example](04-Change-Proposals.md#a-later-proposal-for-yearly-statistics). |
+
+## 2. Implement and test the change
+
+Choose the development process that fits the work. You can implement it by hand, pair with an agent or delegate a bounded task. Keep a technical plan if it helps. A new storage constraint might change the plan without changing what the reader expects.
+
+Run focused tests while you work. Exercise each new path through its public entry point. For MyLibrary, use the actual shelf form and the separate reread action. A unit test for the counting function can pass even if both buttons send the same request.
+
+If an existing scenario fails, read what it promised before editing it. If the implementation would require a different product rule, take the conflicting example back to the person who can approve that decision.
+
+## 3. Review the result and reconcile both records
+
+### Check for weakened tests
+
+Compare the starting revision with the entire candidate, including work you haven’t committed. From the repository root, replace `<base>` with the recorded revision.
+
+```bash
+git diff <base> --
+git status --short --untracked-files=all
+```
+
+The diff covers committed, staged and unstaged changes to tracked files. Read new untracked files separately. Review changed scenarios, step definitions, fixtures, assertions and test configuration. A test can keep its original name and stop checking the very thing it promised.
+
+Tools can list changes and flag removed checks. A reviewer still has to decide whether the approved proposal accounts for each loss of coverage.
+
+### Verify the final candidate
+
+Run the full suite against the code you intend to deliver. You can reuse a local or continuous integration result if it covers the same code, tests, fixtures and relevant configuration. Record any gaps. Where the same agent changed both the product and its tests, an independently maintained acceptance check is especially valuable.
+
+### Decide which record needs to change
+
+| Finding | Response |
+| --- | --- |
+| The code contradicts an accepted rule | Fix the implementation and reproduce the case. |
+| The accepted rule needs to change | Agree on the new behavior before proceeding. |
+| Existing behavior is undocumented | Compare code, test evidence and product intent before adopting a baseline. |
+| Someone weakened a check without approval | Stop and investigate. Restore the guarantee or obtain an explicit decision to change it. |
+| Only the implementation changed | Refresh the map and check affected links. Leave accepted rules unchanged. |
+| The verified result matches an approved change | Update the accepted rules in place, refresh the map and close the proposal. |
+
+Teams can write new scenarios on a working branch before they implement a change. Those scenarios become part of the accepted baseline when the change is verified and accepted. Check any manually maintained contracts or links alongside the generated map.
+
+## Evaluate a solution
+
+- Can two developers use different workflows to deliver the same proposal?
+- Does the review find a missing connection between a user action and otherwise working code?
+- Would the process catch the Story 07 regression even if the agent edited a step definition and left the scenario text alone?
+- Can a reviewer tell which checks ran against the final code and which behaviors remain unverified?
+- Can the next developer find the current rules and their implementation without opening the old proposal? Count broken references, unresolved gaps and time spent updating the map.
+
+[Compare approaches](approaches/README.md) · [Return to the overview](01-Concept.md)

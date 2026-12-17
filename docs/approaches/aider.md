@@ -1,31 +1,28 @@
 # Aider (`RepoMap`)
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** Terminal Coding Agent & Dynamic AST Map
-- **Links:** [Website (`aider.chat`)](https://aider.chat) · [GitHub (`Aider-AI/aider`)](https://github.com/Aider-AI/aider)
-- **Evidence basis:** **Documentation & source inspection** *(inspected `repomap.py` / `base_coder.py`; not run against [`benchmarks/`](../../benchmarks/))*
+- **Category** · Terminal coding agent and repository map
+- **Sources** · [Website (`aider.chat`)](https://aider.chat) · [GitHub (`Aider-AI/aider`)](https://github.com/Aider-AI/aider)
+- **Evidence** · Documentation and source inspection of `aider/repomap.py`, `aider/coders/base_coder.py`, `aider/repo.py` and `aider/models.py`.
 
-## Overview
+Aider lets a developer discuss and edit code from the terminal. Its `RepoMap` uses `tree-sitter` to extract definitions and references, then ranks them with PageRank. Files active in the conversation influence which symbols fit into the available token budget.
 
-**Aider** is an open-source terminal pair-programming agent notable in the Four Concerns context for **`RepoMap`**: an on-the-fly repository map that parses source files with `tree-sitter`, builds a file-and-symbol reference graph, and uses PageRank (weighted toward files active in the current chat) to pack the highest-signal symbol signatures and call sites into a fixed token budget.
+## How it fits
 
-## Four Concerns Mapping
-
-| Concern | Coverage | Notes |
+| Concern | Role | How it works |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | **Not addressed** | Maintains no behavioral specification, user stories, or product invariants. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | **Partial (ephemeral AST neighborhood)** | `RepoMap` extracts symbol definitions and references mechanically with zero manual upkeep, giving the LLM structural awareness across files. However, it is a prompt-time ranking heuristic—not a committed, queryable map of cross-layer boundaries (HTTP ↔ DB ↔ UI) or behavior-to-code links. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | **Not addressed** | Works directly from interactive chat prompts (or optional Architect-mode reasoning) without persistent behavioral change proposals. |
-| **[4. Change Execution](../05-Change-Execution.md)** | **Primary** | Mature execution harness featuring Architect/Editor model splits, model-tuned edit formats (whole-file, search/replace, unified diff), automatic lint/test repair loops, and Git commit integration. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | — | The project supplies the accepted rules and examples. |
+| [Implementation Truth](../03-Implementation-Truth.md) | Partial | The agent receives a selection of relevant symbols and references. The selection changes with the conversation. |
+| [Change Proposal](../04-Change-Proposals.md) | — | A prompt can describe the desired change. Aider has no dedicated format for maintaining the proposal. |
+| [Change Execution](../05-Change-Execution.md) | Primary | Architect and Editor modes can split reasoning from editing. The agent can apply edits, run lint and test commands, and integrate with Git. |
 
-## Strengths & Trade-offs
+## Strengths and limits
 
-- **Where it shines:** Zero-ceremony, zero-maintenance structural context (`RepoMap`) that scales cleanly to a fixed token budget without requiring users to configure language servers or maintain YAML catalogs, paired with battle-tested edit/lint/test/Git orchestration.
-- **Where it stops or couples concerns:** Purely syntactic `tree-sitter` matching lacks compiler type resolution and cannot bridge HTTP/RPC/database boundaries; provides no Behavioral Truth or Change Proposal layer, so Aider cannot tell whether existing code behavior is an intentional product rule or a bug unless paired with external specs.
-- **Complements well with:** An external Behavioral Truth + Change Proposal workflow ([BDD](bdd-cucumber.md), [OpenSpec](openspec.md), [SourceSpec](sourcespec.md)), using Aider strictly as the Change Execution harness.
+Ranking gives the agent a starting point without indexing every symbol by hand. Syntax matching can miss type relationships. A useful reference in the prompt also says little about which browser action uses a database field.
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+Use [SDD Skills](sdd-skills.md) or [OpenSpec](openspec.md) to record the intended change. [SourceSpec](sourcespec.md) can help trace the relevant code. Aider can carry out the edits.
 
-- **Based on documentation & source inspection:** Inspected Aider's public documentation and a local source checkout (`aider/repomap.py`, `aider/coders/base_coder.py`, `aider/repo.py`, `aider/models.py`) to study how `RepoMap` ranks symbols and coordinates edit/lint/test loops.
-- **Not yet tested hands-on in this workspace's benchmarks:** Aider has **not** been run against [`benchmarks/mylibrary-spec`](../../benchmarks/mylibrary-spec/) yet.
+## What remains untested
+
+The [MyLibrary benchmark](../../benchmarks/mylibrary-spec/) hasn’t compared Aider’s ranked context with targeted source search on the same change.

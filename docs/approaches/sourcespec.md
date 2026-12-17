@@ -1,47 +1,48 @@
 # SourceSpec
 
-Up: [Approaches](README.md)
+[All approaches](README.md)
 
-- **Category:** Deterministic Behavior ↔ Code Graph CLI *(active, `0.1.0`)*
-- **Links:** [GitHub (`TaylorHuston/sourcespec`)](https://github.com/TaylorHuston/sourcespec) · [One-page guide](https://taylorhuston.me/sourcespec/)
-- **Evidence basis:** **Built, evolved, and benchmarked end-to-end** against [`benchmarks/mylibrary-spec`](../../benchmarks/mylibrary-spec/) *(TS/JS + Prisma + Gherkin)*
+- **Category** · Local code navigation and change impact analysis
+- **Sources** · [Repository](https://github.com/TaylorHuston/sourcespec) · [Worked example](https://taylorhuston.me/sourcespec/) · [CLI reference](https://github.com/TaylorHuston/sourcespec/blob/main/cli/README.md)
+- **Evidence** · Hands-on development, CLI tests and [MyLibrary runs](https://github.com/TaylorHuston/four-concerns/blob/c92dcdb498431ea0ceedf210020e2454f4a37551/benchmarks/mylibrary-spec/RESULTS.md?plain=1#L574-L581). The paired run used revision `14e1478` of the `0.1.0` CLI.
 
-## Overview
+SourceSpec lets a developer start with a familiar name and find related code in a TypeScript or JavaScript project. You can explore functions, routes, tables and tests without behavior specs. With Gherkin scenarios, you can also look for behaviors to recheck when code changes.
 
-**SourceSpec (`@sourcespec/cli`)** is a standalone, methodology-agnostic CLI for **Implementation Truth** and **Behavior ↔ Code mapping**. It builds an automatic, gitignored local graph cache (`.sourcespec/cache/graph.json`) connecting executable Gherkin specs (`features/*.feature`), tests, HTTP endpoints, TypeScript/JavaScript functions, and database tables/columns—letting engineers and coding agents inspect structure (`inspect`) and query reverse blast radius (`impact`) without maintaining committed YAML catalogs.
+## How it fits
 
-An earlier prototype generated committed YAML function, test, and SQLite schema catalogs (`sspc-functions`, `sspc-tests`, `sspc-data-models`) alongside bundled planning skills (`sspc-*`). Round 1 benchmarking on MyLibrary exposed serious friction in that design: committed function catalogs ballooned to 2.3× production LOC (74% anonymous callbacks), brittle UTF-16 offset IDs caused manual closeout churn, and bundling planning skills blurred the boundary with SDD.
-
-The released `0.1.0` architecture replaces committed catalogs with a fast auto-refreshing JSON cache, separates planning skills completely back into independent workflows like [SDD](sdd-skills.md), uses official `@cucumber/gherkin` + `@cucumber/cucumber-expressions` parsing, adds `sourcespec list`, `sourcespec inspect`, and `sourcespec impact`, and keeps agent integration strictly opt-in (`sourcespec init --skill` installs one thin `sourcespec` skill).
-
-## Four Concerns Mapping
-
-| Concern | Coverage | Notes |
+| Concern | Role | How it works |
 | --- | --- | --- |
-| **[1. Behavioral Truth](../02-Behavioral-Truth.md)** | **Read-only consumer** | Reads existing `features/*.feature` files (`Feature`, `Rule`, `Scenario`, `Scenario Outline`, `Background`) via `@cucumber/gherkin` and matches step definitions via `@cucumber/cucumber-expressions`. Imposes no planning schema or workflow format. |
-| **[2. Implementation Truth](../03-Implementation-Truth.md)** | **Primary focus** | Mechanically extracts JS/TS functions and call graphs (with HOF and barrel-export unwrapping), JS/TS tests and Cucumber steps, Next.js App Router and Express-style routes (`router.use` mounts), and Prisma/decorator data models + field touches into a gitignored `.sourcespec/cache/graph.json`. Optionally ingests `.sourcespec/cache/runtime-edges.json` from browser BDD runs to link browser scenarios to observed server HTTP endpoints. |
-| **[3. Change Proposals](../04-Change-Proposals.md)** | **Not owned (methodology-agnostic)** | Intentionally decoupled from proposal/planning workflows. Pair optionally with [SDD](sdd-skills.md), [OpenSpec](openspec.md), or ad-hoc specs. |
-| **[4. Change Execution](../05-Change-Execution.md)** | **Entry scoping & impact queries** | Provides `sourcespec list`, `sourcespec inspect <target>` (forward `Behavior → Code` or local neighbors), and `sourcespec impact <target>` (reverse `Code/Endpoint/Table.column → candidate Rules to recheck` with hub endpoint summarization). Zero manual catalog refresh at exit—the local cache auto-invalidates on file changes. |
+| [Behavioral Truth](../02-Behavioral-Truth.md) | Consumer | Reads existing Gherkin features, rules and scenarios. Matches steps to definitions. The team decides what behavior to accept. |
+| [Implementation Truth](../03-Implementation-Truth.md) | Primary | Maps calls, test declarations, supported Express and Next.js App Router routes, Prisma schemas and supported decorator-based models. |
+| [Change Proposal](../04-Change-Proposals.md) | — | The team can use any proposal format or workflow. |
+| [Change Execution](../05-Change-Execution.md) | Supporting | `list` finds names, `inspect` follows relationships and `impact` suggests rules to recheck. The developer or agent makes and verifies the change. |
 
-## Current Strengths & Known Limits
+## What a link tells you
 
-### What works well (validated in benchmarks)
+A static call or HTTP reference shows a possible path. A Gherkin match connects wording to a step definition. A request recorded during a browser scenario shows that the request occurred. The remaining path from server code to a database field may still come from static analysis.
 
-- **Zero committed catalog churn.** Moving from committed YAML inventories to a gitignored, hash-invalidated `.sourcespec/cache/graph.json` eliminated 100% of catalog diff noise and ID-reconciliation detours observed in Round 1.
-- **High-signal reverse blast radius (`impact`) with hub summarization.** Querying `sourcespec impact ShelfEntry` or `sourcespec impact ReadSession.status` immediately surfaces candidate user-facing `Rule:` entries across features while summarizing noisy high-fan-out endpoints (like `GET /api/books`) unless `--all` is passed.
-- **Cross-boundary browser BDD bridge.** Recording per-scenario observed HTTP requests in `.sourcespec/cache/runtime-edges.json` (merged by `feature` path on targeted runs) connects Playwright/Cucumber browser scenarios straight into server routes, functions, and Prisma columns with `[observed-runtime-http]` provenance.
-- **Honest provenance and negative evidence.** Every edge reports its derivation (`[gherkin-match]`, `[static-http]`, `[observed-runtime-http]`, `[static]`), and output explicitly warns that "no mapped path" never proves code is unused or untested.
-- **Clean independence from workflow skills.** `sourcespec init` initializes `.sourcespec/` and the cache only; `--skill` is opt-in and installs a single 26-line skill with zero SDD coupling.
+The [browser test harness](runtime-observation.md) must record requests in `.sourcespec/cache/runtime-edges.json`. The CLI reads them when available. Shared requests can appear in many scenarios, so `impact` groups those results by default. Use `--all` to expand them.
 
-### Current limitations
+A missing link can hide a real dependency. In [the page-count example](../03-Implementation-Truth.md#follow-a-change-in-the-other-direction), `inspect` found the shelf and statistics code. Even with `--all`, the reverse query returned only statistics rules. Check where the path stops before ruling out an effect.
 
-- **Stack scope (`0.1.0`).** Static extractors currently target TypeScript/JavaScript, Next.js App Router / Express-style HTTP routes, Prisma/decorator models, and Gherkin `.feature` suites. Other languages and ORMs require additional extractors.
-- **Small-codebase ROI is modest.** On the ~3,200 LOC MyLibrary benchmark, adding SourceSpec to SDD (`$7.08`) cost `+$0.74` (`+11.7%`) more than SDD alone (`$6.34`) because direct file reads were already cheap on simple stories—though the agent wisely skipped SourceSpec on 6/9 stories and saw a net win on Story 07 (`-$0.13`, `-17` turns) and faster total active time (`139m 44s` vs. `148m 10s`). Its real payoff targets medium-to-large codebases with dense cross-feature coupling.
-- **Runtime bridge requires harness opt-in.** Browser BDD frameworks must write `.sourcespec/cache/runtime-edges.json` in their Playwright/Cucumber hooks to gain `[observed-runtime-http]` links.
+## What the benchmark measured
 
-## Basis of This Assessment (Docs vs. Hands-On Testing)
+The [first prototype](https://github.com/TaylorHuston/four-concerns/blob/c92dcdb498431ea0ceedf210020e2454f4a37551/benchmarks/mylibrary-spec/RESULTS.md?plain=1#L74) committed a 4,664-line function catalog. Anonymous callbacks made up 283 of its 384 entries. The later CLI derives a local graph in `.sourcespec/cache/graph.json`, so renames don’t require committed catalog updates. Its optional agent skill installs with `sourcespec init --skill`.
 
-- **Built & tested hands-on:** Verified by its own 25-scenario Cucumber BDD suite (`cli/features/*.feature`) plus graph/site unit tests (`pnpm --dir cli test`) and released at `0.1.0`.
-- **Standardized benchmarks ([`benchmarks/mylibrary-spec/RESULTS.md`](../../benchmarks/mylibrary-spec/RESULTS.md)):**
-  - **Round 1 (early YAML-catalog prototype):** Exposed committed catalog bloat (4,664 lines of YAML for a ~2,200 LOC app) and `@utf16` ID reconciliation churn, driving the pivot to a local graph cache.
-  - **Round 2 (graph cache + `inspect` / `impact` + standalone SDD pairing, `sdd-sourcespec-v3-sol62` on `gpt-6.2-sol` Medium):** **46/46 UAT**, **8/9 functional first-pass**, **0 regressions**, **55 Vitest + 88 Playwright BDD scenarios** (72 captured in `runtime-edges.json`), **`$7.08`** (`139m 44s`). Demonstrated selective `impact` payoff on deep cross-feature evolutions (Stories 07 and 09) while validating clean package independence from SDD.
+In [the paired comparison](https://github.com/TaylorHuston/four-concerns/blob/c92dcdb498431ea0ceedf210020e2454f4a37551/benchmarks/mylibrary-spec/RESULTS.md?plain=1#L600-L609), each setup completed nine stories on a roughly 3,300-line application. Both passed six stories on the first attempt and all 46 independent checks after repairs.
+
+| Metric | SDD alone | SDD with SourceSpec |
+| --- | --- | --- |
+| Cost | $6.34 | $7.08 |
+| Active time | 148 min 10 s | 139 min 44 s |
+| Uncached input tokens | 777.5 thousand | 822.2 thousand |
+| Cache-read tokens | 24.78 million | 30.34 million |
+| Output tokens | 231 thousand | 240 thousand |
+
+The paired run used more tokens in all three categories and cost $0.74 more. It finished 8 minutes 26 seconds sooner. The agent [used the CLI on three stories](https://github.com/TaylorHuston/four-concerns/blob/c92dcdb498431ea0ceedf210020e2454f4a37551/benchmarks/mylibrary-spec/RESULTS.md?plain=1#L631-L632). On Story 07 the paired run took 17 fewer turns and cost $0.13 less. One run per setup can’t isolate how much the tool contributed to those differences.
+
+## What remains untested
+
+A larger codebase with shared data and many callers might give the map more opportunities to help. The benchmark didn’t test that hypothesis or measure how quickly humans understood unfamiliar code. The [proposed comprehension test](../03-Implementation-Truth.md#how-to-test-whether-the-map-helps) measures time, missed dependencies and false leads.
+
+The [CLI’s own scenarios](https://github.com/TaylorHuston/sourcespec/tree/a50622b2fa71f45655557196b44c0773f89c3ac3/cli/features) check command behavior separately from MyLibrary. At revision `a50622b` the suite contained 30 scenarios and 238 steps.

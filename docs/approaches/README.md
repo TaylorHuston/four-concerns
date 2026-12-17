@@ -1,53 +1,56 @@
 # Approaches
 
-Up: [01 — Concept & Overview](../01-Concept.md)
+Use the [Four Concerns](../01-Concept.md) to find gaps in a development workflow. Start with the job you need help with. Open a page for the evidence, limits and examples behind each assessment.
 
-This directory maps existing software development workflows, code-intelligence tools, specification styles, and common engineering artifacts onto the **Four Concerns** ([Behavioral Truth](../02-Behavioral-Truth.md), [Implementation Truth](../03-Implementation-Truth.md), [Change Proposals](../04-Change-Proposals.md), and [Change Execution](../05-Change-Execution.md)).
+Read each column independently. The labels describe responsibilities.
 
-This is a living landscape overview rather than a product ranking. Most tools intentionally focus on one or two concerns, and several bundle multiple concerns together. Every approach page states explicitly whether its notes come from **hands-on building/testing**, **source inspection**, or **documentation review only**, and is updated as runs against [`benchmarks/`](../../benchmarks/) are completed (see [`_template.md`](_template.md)).
+- **Primary** · The approach directly handles this work.
+- **Partial** · It covers part of the concern.
+- **Supporting** · It helps someone else do the work.
+- **Consumer** · It reads an existing record.
+- **External** · The workflow explicitly leaves the job to the team or another tool.
+- **—** · The approach has no direct role here.
 
----
+## Workflows and techniques
 
-## Workflows, Tools, and Techniques
+| Approach | Evidence | [Behavior](../02-Behavioral-Truth.md) | [Implementation](../03-Implementation-Truth.md) | [Proposal](../04-Change-Proposals.md) | [Execution](../05-Change-Execution.md) |
+| --- | --- | --- | --- | --- | --- |
+| [SDD Skills](sdd-skills.md) | Benchmarked | Primary | External | Primary | Primary |
+| [SourceSpec](sourcespec.md) | Benchmarked | Consumer | Primary | — | Supporting |
+| [OpenSpec](openspec.md) | Benchmarked | Primary | Partial | Primary | Primary |
+| [BMAD Method](bmad-method.md) | Docs review | Partial | Partial | Partial | Primary |
+| [GitHub Spec Kit](github-spec-kit.md) | Docs review | Partial | Partial | Primary | Primary |
+| [Amazon Kiro](amazon-kiro.md) | Docs review | Partial | Partial | Primary | Primary |
+| [Aider](aider.md) | Source & docs | — | Partial | — | Primary |
+| [Serena](serena.md) | Source & docs | — | Primary | — | Supporting |
+| [Greptile](greptile.md) | Docs review | — | Partial | — | Supporting |
+| [OpenWiki](openwiki.md) | Source & docs | — | Primary | — | Supporting |
+| [C4 and Structurizr](c4-model.md) | Docs review | Partial | Partial | — | — |
+| [Code property graphs](code-property-graphs.md) | Docs review | — | Primary | — | Supporting |
+| [CodeQL](codeql.md) | Docs review | — | Primary | — | Supporting |
+| [SCIP](scip.md) | Docs review | — | Primary | — | Supporting |
+| [`ast-grep`](ast-grep.md) | Docs review | — | Partial | — | Supporting |
+| [Behavior-driven development](bdd-cucumber.md) | Benchmarked | Primary | — | Supporting | Supporting |
+| [Runtime observation](runtime-observation.md) | Benchmarked | — | Supporting | Supporting | Supporting |
 
-| Approach | Category | Evidence Basis | 1. Behavioral Truth (What it does) | 2. Implementation Truth (How it does it) | 3. Change Proposals (What should change) | 4. Change Execution (Making changes) |
-| --- | --- | --- | --- | --- | --- | --- |
-| **[Story-Driven Development (`sdd-skills`)](sdd-skills.md)** | Standalone BDD-First Skill Set *(active, `0.14.0`)* | Built & benchmarked end-to-end | Executable Gherkin `.feature` files (required User Story framing + `Rule:` bounds + `Scenario:` checks) as single Behavioral Truth; optional repo-external Idea/PRD discovery. | Intentionally external/optional (direct inspection on small repos; pairs optionally with SourceSpec, Serena, or SCIP on larger ones); lasting decisions in `docs/adrs/`. | `sdd-change` drafts temporary `change.md` via BDD Example Mapping (`old → new` deltas + concrete distinguishing examples + preserved invariants); situational `sdd-reconcile` for brownfield code. | Zero-CLI portable skills: optional risk-led `sdd-implementation`, anti-weakening `sdd-behavior`, and `sdd-close` (`base..candidate` diff audit + verification reuse + archive). |
-| **[SourceSpec](sourcespec.md)** | Behavior ↔ Code Graph CLI *(active, `0.1.0`)* | Built & benchmarked end-to-end | Read-only consumer of existing executable `.feature` files via official `@cucumber/gherkin` + `@cucumber/cucumber-expressions`; imposes no workflow or planning format. | Auto-refreshing gitignored `.sourcespec/cache/graph.json` connecting `.feature` rules, tests, Next.js/Express routes, TS/JS call graphs, Prisma/decorator tables, and optional browser HTTP traces (`runtime-edges.json`). | Not owned (methodology-agnostic; pairs optionally with SDD, OpenSpec, or ad-hoc specs). | Entry scoping & blast-radius CLI (`list`, `inspect`, `impact` with hub summarization and explicit provenance) plus one opt-in thin skill (`sourcespec init --skill`). |
-| **[OpenSpec](openspec.md)** | LLM Spec Workflow | Benchmarked end-to-end + docs | Capability-level Markdown specs in `openspec/specs/` acting as a current-state baseline (readable normative `SHALL` rules, passive Markdown). | High-level project context plus archived per-change `design.md` rationale; no living function, route, or schema graph. | Brownfield-friendly isolated change folders (`openspec/changes/`) bundling `proposal.md`, `design.md`, spec deltas, and `tasks.md`. | Guided apply prompt over `tasks.md` plus an archive/merge step folding approved deltas back into `openspec/specs/`. |
-| **[BMAD Method](bmad-method.md)** | LLM Multi-Agent Workflow | Docs & research review | Upfront Project Brief, PRD, and Epics authored by specialized agent personas. | High-level `Architecture.md` prose; no extracted symbol map or deterministic path tracking. | Shards PRD + Architecture into self-contained Story task files with heavy upfront planning ceremony. | Bundled persona pipeline (Scrum Master, Developer, QA) executing and reviewing Story task files. |
-| **[GitHub Spec Kit](github-spec-kit.md)** | LLM Spec Workflow | Docs review | Feature specs define intended outcomes and acceptance criteria; not automatically reconciled into one unified baseline across later features. | Per-feature technical plans rather than a repository-wide code map. | `/speckit.specify`, `/speckit.clarify`, and `/speckit.plan` define feature requirements and technical design. | Bundled `/speckit.tasks`, `/speckit.analyze`, and `/speckit.implement` pipeline for task generation and execution. |
-| **[Amazon Kiro](amazon-kiro.md)** | LLM Spec IDE / Workflow | Docs review | Feature requirements and user stories (EARS syntax); bugfix specs distinguish current, expected, and unchanged behavior. | Per-feature design docs, sequence diagrams, and steering files rather than a codebase-wide graph. | Requirements-first, design-first, bugfix, and Quick Spec workflows producing `requirements.md` and `design.md`. | Generates `tasks.md` for Kiro's agent loop, with optional hooks for supporting automation. |
-| **[Aider (`RepoMap`)](aider.md)** | Coding Agent / AST Map | Docs & source inspection | Not addressed. | Parses AST symbol definitions and references with `tree-sitter` and ranks relevant context via PageRank. | Feeds the ranked map into the prompt for a requested edit without persistent proposal artifacts. | Architect/Editor model split, diff/search-replace edits, automatic lint/test loops, and Git commits. |
-| **[Serena](serena.md)** | MCP / LSP Retrieval | Docs & source inspection | Not addressed (beyond optional Markdown memory notes). | Live Language Server Protocol (LSP) queries exposed via MCP (`find_symbol`, `find_referencing_symbols`). | Queries symbol references and call sites live during impact discovery; no standalone proposal format. | Semantic symbol-level edit tools (`replace_symbol_body`, `insert_after_symbol`) usable by MCP harnesses. |
-| **[Greptile](greptile.md)** | Codebase Index & PR Review | Docs & article review | Inferred from code, PR history, and comments; no authored behavioral baseline. | Uses indexed repository context and cross-file relationships. | Answers codebase impact questions via chat/API; does not author pre-coding change proposals. | PR review gate evaluating cross-file blast radius and defects after code is written. |
-| **[OpenWiki](openwiki.md)** | Compiled Code Wiki | Docs & source inspection | Bottom-up LLM-generated wiki summarizing features and modules from source code. | Markdown wiki anchoring claims to exact source lines/hashes alongside a citation graph. | Read-only orientation; does not structure change proposals. | Post-change hash checks flag wiki citations whose underlying source lines drifted. |
-| **[C4 Model (Structurizr)](c4-model.md)** | Architecture Modeling | Docs & research review | Level 1 (System Context) and Dynamic diagrams show actors and selected flows, not a full behavioral inventory. | Hierarchical zoom (`Container → Component → Code`) via diagrams-as-code; models intended logical boundaries rather than extracted function reality. | Visual boundary review; needs dependency graphs or specs to scope code-level impact. | Not addressed (manual or CI diagram updates). |
-| **[Code Property Graphs (Joern)](code-property-graphs.md)** | Static Program Analysis | Docs & literature review | Not addressed (extracted purely from source without product intent). | Combines AST, control-flow, and data-dependence edges in a queryable graph. | Queries callers, callees, and data-flow reachability for blast radius; needs an external behavioral layer. | Post-edit security and reachability checks; does not edit code. |
-| **[CodeQL](codeql.md)** | Semantic Code Database | Docs review | Not addressed. | Relational database of AST, type-hierarchy, call-graph, and data-flow facts queried via QL. | Queries modeled call and data-flow relationships within extractor coverage. | Runs in CI/PR checks to enforce structural invariants and catch vulnerabilities. |
-| **[SCIP / LSIF](scip.md)** | Compiler Code Index | Spec & docs review | Not addressed. | Portable compiler/typechecker symbol index for exact definitions, references, and implementations. | Fast cross-file symbol lookup within language boundaries (stops at HTTP/queue/DB hops). | Not addressed (re-indexed locally or in CI after changes). |
-| **[`ast-grep`](ast-grep.md)** | Structural AST Search & Codemods | Docs review | Not addressed. | On-the-fly `tree-sitter` pattern matching (zero index lag, no cross-file type graph). | Fast discovery of structural call sites and patterns across files. | Deterministic multi-file AST codemods and custom structural lint rules. |
-| **[Behavior-Driven Development (BDD)](bdd-cucumber.md)** | Behavioral Specs & Acceptance Checks | Benchmarked end-to-end + docs | Living `.feature` scenarios (`Feature` User Story → `Rule` → `Scenario`) wired to executable full-stack checks (backbone of SDD). | Acceptance runs verify real end-to-end wiring; pairs with `@cucumber/gherkin` + runtime HTTP capture (`runtime-edges.json`) for code mapping. | BDD Example Mapping (`old → new` deltas + concrete distinguishing examples) settles edge cases before coding. | Order-independent `.feature` runs + targeted inner loop + `base..candidate` anti-weakening audit and verification reuse at closeout. |
-| **[Runtime Observation](runtime-observation.md)** | Traces, Logs & Coverage | Benchmarked end-to-end + spike | Demonstrates observed behavior under specific inputs and versions (verification evidence, not the spec itself). | Lightweight per-scenario browser HTTP capture (`runtime-edges.json`, merged per feature) bridges browser BDD into static server/schema graphs; hub endpoints need summarization. | Supplies concrete regression cases and observed interaction paths (never proves unexercised code unused). | Instrumented acceptance runs refresh cross-boundary `Scenario → Endpoint` links automatically during verification. |
+A primary role says what the tool is for. It doesn’t imply complete coverage. For instance, a compiler index can answer detailed questions about symbol references while leaving a browser request’s destination unresolved.
 
----
+## How to read the evidence
 
-## Common Engineering Documentation & Artifacts
+The [MyLibrary benchmark](../../benchmarks/mylibrary-spec/SUMMARY.md) includes runs with SDD Skills, SourceSpec and OpenSpec. It also gives examples of executable scenarios and runtime observation. Each run combines a particular agent, workflow, test setup and application. A result for that combination doesn’t predict what every team will see.
 
-Standard repository artifacts also cover specific pieces of the Four Concerns, and run into predictable trouble when treated as substitutes for the missing pieces:
+Other pages draw on source inspection or documentation. Each identifies the basis of the assessment and what remains untested. The [template](_template.md) explains how to add a comparison.
 
-| Artifact Type | Primary Role | 1. Behavioral Truth | 2. Implementation Truth | 3. Change Proposals | 4. Change Execution | Where It Falls Short Alone |
-| --- | --- | --- | --- | --- | --- | --- |
-| **PRDs & Project Briefs** | Initial product framing | Captures intended behavior when a product or feature was first pitched. | None (or high-level constraints). | Acts as a greenfield or major-feature pitch. | Not addressed. | **Freezes at pitch time:** Without continuous reconciliation into a current-state baseline, a PRD drifts as soon as post-v1 changes land. |
-| **ADRs & RFCs** | Technical decision provenance (*Why*) | Indirectly (records rejected product/technical trade-offs). | Explains *why* a stack, database, or boundary was chosen. | Weighs technical options during non-trivial changes. | Constrains implementation so settled choices are not re-litigated. | **Provenance is not a map:** Knowing *why* SQLite was chosen two years ago does not show which functions and tables implement a feature today. |
-| **Architecture Diagrams** | High-level visual orientation | Context or sequence diagrams show selected flows. | Shows coarse service or module boxes. | Helps humans discuss boundary changes. | Not addressed. | **Too coarse and prone to rot:** Hand-drawn diagrams drift fast, and even diagrams-as-code stop above function/test blast radius. |
-| **API & Schema Contracts** (`OpenAPI`, `GraphQL`, `Protobuf`, `SQL DDL`) | Authoritative boundary & storage shapes | Defines external operations, status codes, and payload shapes. | Defines exact interface and table schemas enforced by tooling. | Schema diffs highlight breaking contract or migration changes. | Powers codegen, typechecking, and contract tests. | **Doors without hallways:** Shows the shape of an endpoint or table, not the business rules behind it or how routes connect to domain logic and tests. |
-| **Issue Trackers & Commit Logs** (`Jira`, `Linear`, `GitHub Issues`, `git log`) | Historical stream of work & diffs | None directly. | Commit diffs show historical line edits, not current structure. | Tickets and PR descriptions capture point-in-time change requests. | Tracks task status, branches, PRs, and commit history. | **Deltas are not state:** Reading 500 closed tickets tells you what changed over time, not what the software does right now. |
-| **Agent Steering Docs** (`AGENTS.md`, `CLAUDE.md`, `README.md`) | Repo operating conventions | Brief project summary at best. | High-level directory layout and stack conventions. | Formatting rules for plans and PRs. | **Primary home for execution rules:** build/test commands, style, safety gates. | **Does not scale to full baselines:** Stuffing every user behavior and function map into `AGENTS.md` bloats context windows and rots quickly. |
-| **Inline Comments & Docstrings** | Symbol-local explanation | None (too granular for user journeys). | Explains parameters and caveats of one function or class. | Not addressed. | Read while editing a file; checked by doc linters. | **Nodes without edges:** Explains one symbol in isolation without showing end-to-end flows across modules, APIs, and storage. |
+## Where everyday documents fit
 
----
+A project may already answer part of a question in a document it maintains for another purpose.
 
-## Adding an Approach Writeup
-
-Copy [`_template.md`](_template.md) to `<approach-slug>.md` when diving deeper into a specific tool, methodology, or technique—especially once there are concrete notes from source inspection or [`benchmarks/`](../../benchmarks/) runs—and link its name in the table above.
+| Artifact | What it helps you find | What you still need to check |
+| --- | --- | --- |
+| Product requirements and briefs | Who needs the product and what the team proposed | Which rules still apply after later releases |
+| Decision records and design proposals | Why the team chose one approach over another | Where the implementation lives today |
+| Architecture diagrams | Services, boundaries and selected interactions | The code and tests behind a particular interaction |
+| API contracts and database schemas | Public operations, payload shapes and storage constraints | Which business rules use those fields and which clients depend on them |
+| Tickets, pull requests and commits | What changed at a point in time | How those changes combine into the current behavior |
+| `AGENTS.md`, `CLAUDE.md` and repository guides | How to work in a project and run its checks | The specific behavior a change must preserve |
+| Comments and docstrings | Local assumptions and reasons for surprising code | The complete path across modules or services |
