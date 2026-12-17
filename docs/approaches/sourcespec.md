@@ -3,7 +3,7 @@
 Up: [Approaches](README.md)
 
 - **Category:** Deterministic Behavior ↔ Code Graph CLI *(active, `0.1.0`)*
-- **Links:** [GitHub (`TaylorHuston/sourcespec-dev`)](https://github.com/TaylorHuston/sourcespec-dev) · [One-page guide](https://taylorhuston.me/sourcespec-dev/)
+- **Links:** [GitHub (`TaylorHuston/sourcespec`)](https://github.com/TaylorHuston/sourcespec) · [One-page guide](https://taylorhuston.me/sourcespec/)
 - **Evidence basis:** **Built, evolved, and benchmarked end-to-end** against [`benchmarks/mylibrary-spec`](../../benchmarks/mylibrary-spec/) *(TS/JS + Prisma + Gherkin)*
 
 ## Overview
