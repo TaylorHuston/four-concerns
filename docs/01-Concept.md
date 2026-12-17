@@ -115,7 +115,7 @@ flowchart TD
     subgraph Baselines["Persistent Current-State Baselines"]
         BT["Behavioral Truth (WHAT) — Living specs, rules, scenarios"]
         Bind["Traceability Mapping — 1. BEHAVIORS map to IMPLEMENTATION"]
-        IT["Implementation Truth (HOW) — Mechanical catalogs + semantic maps"]
+        IT["Implementation Truth (HOW) — Derived code graphs, indexes & semantic maps"]
         BT <--> Bind
         Bind <--> IT
     end

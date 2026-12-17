@@ -13,8 +13,10 @@ Where Behavioral Truth and Implementation Truth are durable baselines, a Change 
 A good Change Proposal answers three plain questions at the behavioral level:
 
 1. **What new behaviors are we adding?**
-2. **What existing behaviors are we modifying or retiring?**
+2. **What existing behaviors are we modifying (`old rule → new rule`) or retiring?**
 3. **What adjacent existing behaviors must remain untouched?**
+
+Wherever two interpretations of a rule delta could diverge (boundary math, tie-breaking, state transitions, or cross-feature interactions), add **one concrete distinguishing example** (BDD Example Mapping) and surface any unresolved product decision before coding. Concrete examples catch subtle misunderstandings far more reliably than abstract prose alone.
 
 Using a standalone **Change Proposal** rather than editing a single user story in place solves two practical problems:
 

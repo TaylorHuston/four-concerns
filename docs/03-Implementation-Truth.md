@@ -22,9 +22,11 @@ Static analysis and runtime observation answer complementary questions. Static e
 
 A practical Implementation Truth layer combines:
 
-- **Mechanical extraction** for everything compilers, ASTs, schemas, and test runners already know deterministically (functions, types, routes, database tables, test cases).
-- **Lightweight semantic maps** where needed to bridge cross-layer boundaries (such as linking a client call, API contract, route handler, and table).
-- **Runtime-assisted behavior linking** where practical—for example, running executable BDD scenarios while recording coverage or trace spans during each scenario's action (`When`) phase so `Behavior → Implementation` links can be captured mechanically instead of typed by hand.
+- **Derived, auto-refreshing local graphs** extracted mechanically from compilers, ASTs, schemas, Gherkin parsers, and test runners into a gitignored local cache—avoiding the diff noise and ID-reconciliation churn of committing generated YAML inventories into Git.
+- **Explicit edge provenance & hub summarization** so every link states how it was derived (static AST, static HTTP, Gherkin match, or observed runtime HTTP) and high-fan-out hub endpoints do not drown out specific blast-radius paths.
+- **Runtime-assisted behavior linking** where practical—for example, recording per-scenario HTTP requests during browser BDD runs so `Behavior → Endpoint → Function → Table` links are captured mechanically across network boundaries instead of typed by hand.
+
+Implementation Truth is also **scale-proportional**: on a small codebase (~2–3k LOC), direct file inspection paired with executable BDD tests is often cheaper than running an indexer on every trivial edit. Mechanical graph and impact queries earn their keep as shared tables, route handlers, and cross-feature invariants grow.
 
 ---
 
@@ -37,7 +39,7 @@ A practical Implementation Truth layer combines:
 | **Bidirectional Traversability:** Supports top-down lookup (`behaviorId → entry points, domain logic, data models, tests`) and bottom-up blast radius (`changed symbol/column/schema → callers, tests, affected behaviorIds`). | **Bug Localization Hop Test:** Starting only from a user bug report and a Behavioral Truth ID, locate the exact handler, persistence logic, data model, and verifying test in **1 lookup (0 blind repo-wide greps)**. |
 | **Cross-Boundary Awareness:** Bridges serialization and layer boundaries where static import graphs stop (frontend call ↔ HTTP/RPC contract ↔ handler ↔ persistence schema). | **Cross-Boundary Rename Test:** Rename or change the type of a persisted field; Implementation Truth identifies every layer where that field appears (database schema, backend model, API contract, client type). |
 | **Fail-Closed Referential Integrity:** Every mapped symbol, contract, schema, test, and behavior link is deterministically verified against the current repository. | **Deleted/Renamed Symbol Test:** Rename an internal function or test without updating the map. The integrity check catches the broken reference with exact ID and location (**target: `100%` catch rate**). |
-| **Mechanical Extraction First, Curated Meaning Second:** Everything compilers, ASTs, test runners, or schemas know deterministically is generated mechanically; humans and agents only author cross-boundary glue static tools cannot infer. | **Zero-Hand-Typed Inventory Test:** Count how many lines of function names, line numbers, test titles, or table columns a human must type or update by hand. **Target: `0 lines`.** |
+| **Derived Local Index, Zero Catalog Churn:** Everything compilers, ASTs, test runners, or schemas know deterministically is extracted into an auto-refreshing local cache rather than hand-typed or committed as noisy generated YAML. | **Zero-Reconciliation-Churn Test:** Rename or move 20 internal functions or test steps. The derived index refreshes automatically with **0 lines of committed catalog diff** and **0 manual ID remaps**. |
 | **Public-Surface Completeness Guardrail:** Detects newly added external boundaries or tests that have not yet been connected to the map. | **Unmapped Public Surface Test:** Add a new public route, operation, table, or end-to-end test; the check flags it as unmapped until connected or explicitly scoped out. |
 | **Epistemic Honesty & Context Efficiency:** Distinguishes verified mechanical facts, curated links, and unmapped gaps; surfaces the 3–5 relevant files/ranges rather than forcing 50-file reads. | **False-Confidence Test:** When an indirect consumer (dynamic dispatch, external webhook, unindexed client) is outside the map, Implementation Truth makes that boundary explicit instead of claiming complete call-graph coverage. |
 
@@ -56,7 +58,7 @@ Because no single static or dynamic technique sees across every boundary, Implem
 
 | Implementation Family | Examples | How It Contributes | Best Role in the Stack |
 | --- | --- | --- | --- |
-| **Extracted Catalogs + Curated Semantic Maps** | AST/schema catalogers + contract/traceability maps | Mechanical extractors inventory symbols, tests, and schemas; lightweight maps connect cross-layer boundaries and behavior IDs. | **Canonical repo-committed baseline** for contracts, data models, and behavior bindings. |
+| **Derived Behavior ↔ Code Graph (Local Cache)** | AST/schema/Gherkin extractors + optional runtime HTTP bridge | Mechanically builds a gitignored local graph connecting `.feature` rules, tests, HTTP routes, functions, and tables with explicit provenance and hub summarization. | **Zero-churn local index** for bidirectional `inspect` and reverse `impact` queries without committed catalog diffs. |
 | **Live Compiler / LSP / SCIP Graph** | SCIP / Sourcegraph, LSP servers, Tree-sitter | Queries intra-language call chains and type references on demand. | **Automatic intra-language call-edge provider** so internal helpers do not need manual listing. |
 | **Runtime Trace / Per-Test Coverage** | Per-scenario coverage snapshots, OpenTelemetry spans, AppMap | Records which functions, endpoints, and queries execute during a scenario's action and verification phases. | **Automatic behavior-to-code discovery & verification**, catching dynamic dispatch and proving exercised paths. |
 | **Architectural / Module Boundary Graph** | Monorepo package graphs (Nx, Turborepo), C4/Structurizr, dependency linters | Maps coarse package and service dependencies. | **Coarse-grained starting layer** for large monorepos before fine-grained maps exist. |

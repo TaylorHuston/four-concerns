@@ -61,5 +61,6 @@ If Behavioral Truth were generated purely from code, it could never catch a bug;
    - _Verification Tripwire:_ Every accepted behavior links to verification evidence; if its verifying test is deleted or fails, verification fails.
 3. **Three-Way Reconciliation (`Baseline + Proposal + Actual Diff & Test Evidence`):**
    - _Pure refactor:_ Code changed, tests pass, observable behavior unchanged → `0` edits to Behavioral Truth.
-   - _Intentional behavioral change:_ Actual diff and test evidence match the approved [Change Proposal](04-Change-Proposals.md) → draft the exact in-place update to Behavioral Truth for human review.
-   - _Unintended regression / drift:_ Actual behavior contradicts Behavioral Truth without an approved Change Proposal → flag a divergence error rather than rewriting the spec to legalize a bug.
+   - _Intentional behavioral change:_ Actual diff and test evidence match the approved [Change Proposal](04-Change-Proposals.md) → update Behavioral Truth in place for human review.
+   - _Unintended regression or silent weakening:_ Actual behavior contradicts Behavioral Truth without an approved Change Proposal, or a `base..candidate` diff weakens/deletes a pre-existing executable scenario to make the suite pass → fail closed and surface the conflict rather than rewriting the spec to legalize a bug.
+   - _Un-specced brownfield baseline:_ Before changing legacy code that lacks behavioral specs, run a three-way audit (observed code vs. existing tests vs. product owner intent) so legacy bugs are flagged as suspicious rather than canonized as intended behavior.
