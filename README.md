@@ -2,6 +2,8 @@
 
 **Four Concerns** applies separation of concerns to how software is specified, navigated, and changed.
 
+Original essay: <a href="https://taylorhuston.me/2026/12/16/Four-Concerns.html" target="_blank">Four Concerns Mental Model</a>
+
 Most codebases end up with the same problem: nobody has a reliable record of what the software actually does today, or where any given behavior lives in the code. Docs freeze at launch, issue trackers pile up as a history of past deltas, and every new change starts with someone grepping through the repo to reconstruct context. Coding agents make this worse because they produce code faster than humans can keep up, and every new agent session starts cold.
 
 This mental model attempts to break that problem into four separate concerns, inspired by the [Separation of Concerns computer science design principle](https://en.wikipedia.org/wiki/Separation_of_concerns). It is meant for modern software development in general, whether the code is written by hand, with an agent, or a mix of both.
@@ -10,10 +12,10 @@ This mental model attempts to break that problem into four separate concerns, in
 
 The four concerns split along two axes: **what vs. how**, and **current baseline vs. temporary change work**.
 
-|                             | What (Behavior)                             | How (Implementation)                              |
-| --------------------------- | ------------------------------------------- | ------------------------------------------------- |
+|  | What (Behavior) | How (Implementation) |
+| --- | --- | --- |
 | **Current state (durable)** | [Behavioral Truth](docs/02-Behavioral-Truth.md) | [Implementation Truth](docs/03-Implementation-Truth.md) |
-| **Change work (temporary)** | [Change Proposal](docs/04-Change-Proposals.md)  | [Change Execution](docs/05-Change-Execution.md)   |
+| **Change work (temporary)** | [Change Proposal](docs/04-Change-Proposals.md) | [Change Execution](docs/05-Change-Execution.md) |
 
 1. **Behavioral Truth (What the software does):** A current-state record of accepted user-facing behavior and system guarantees. Edited in place as the software evolves, kept free of internal code details, and separate from historical PRDs or closed tickets.
 2. **Implementation Truth (How the software works):** A navigable map of functions, contracts, data models, and tests. Extracted mechanically wherever possible so humans and agents can locate code and check blast radius without reading half the repository.
